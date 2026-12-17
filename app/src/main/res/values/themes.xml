@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Schlankes System-Theme ohne ActionBar. Das eigentliche Aussehen macht Compose;
+         das XML-Theme setzt nur Fensterhintergrund + Systemleisten auf Tintenpetrol,
+         damit es beim App-Start kein weisses Aufblitzen gibt. -->
+    <style name="Theme.ZupfUndWeg" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tintenpetrol</item>
+        <item name="android:statusBarColor">@color/tintenpetrol</item>
+        <item name="android:navigationBarColor">@color/tintenpetrol</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

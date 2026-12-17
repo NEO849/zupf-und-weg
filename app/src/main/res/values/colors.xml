@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die Markenfarben der App – an genau einer Stelle. -->
+<resources>
+    <color name="tintenpetrol">#0B2127</color>   <!-- Hintergrund -->
+    <color name="nebelweiss">#E9E3D8</color>     <!-- Schrift -->
+    <color name="jadegruen">#6FC3A1</color>      <!-- Behalten -->
+    <color name="kupfer">#C98A5B</color>         <!-- Loeschen -->
+</resources>

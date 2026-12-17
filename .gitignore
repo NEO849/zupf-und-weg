@@ -1,0 +1,25 @@
+# ===== SICHERHEIT: NIEMALS committen =====
+# Signaturschluessel und seine Passwoerter. Ohne diese Datei kann niemand
+# die App unter unserem Namen faelschen – sie bleibt nur lokal.
+keystore.properties
+*.jks
+*.keystore
+keystore/
+
+# Lokale Maschinen-Pfade (SDK-Ort) – geraetespezifisch.
+local.properties
+
+# ===== Build-Artefakte =====
+.gradle/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# ===== IDE =====
+.idea/
+*.iml
+.DS_Store
