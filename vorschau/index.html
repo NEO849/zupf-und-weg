@@ -709,7 +709,7 @@ function zeigeRueckKnopfLoesch(){
   rueckEl.classList.remove('raus','rein');
   void rueckEl.offsetWidth;            // Reflow erzwingen, damit die Animation neu startet
   rueckEl.classList.add('rein');
-  rueckTimer=setTimeout(versteckeRueckKnopfAnimiert, 2000);
+  rueckTimer=setTimeout(versteckeRueckKnopfAnimiert, 1500);   // etwas kuerzer sichtbar
 }
 function versteckeRueckKnopfAnimiert(){
   clearTimeout(rueckTimer);
