@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Zupf &amp; Weg — Gefühl-Vorschau</title>
+<style>
+  :root{
+    --tintenpetrol:#0B2127;
+    --nebelweiss:#E9E3D8;
+    --jade:#6FC3A1;
+    --kupfer:#C98A5B;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; background:var(--tintenpetrol); color:var(--nebelweiss);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #buehne{ position:fixed; inset:0; }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #overlay{ pointer-events:none; }
+
+  /* Titel mit wanderndem Spiegel-Reflex (wie f3-data-solutions.com) */
+  #kopf{ position:fixed; top:env(safe-area-inset-top,0); left:0; right:0; text-align:center;
+    padding:14px 10px 0; pointer-events:none; z-index:5; }
+  #titel{ font-size:26px; font-weight:600; letter-spacing:.5px; display:inline-block;
+    color:var(--nebelweiss);
+    background:linear-gradient(100deg,
+        var(--nebelweiss) 0%, var(--nebelweiss) 38%,
+        var(--kupfer) 44%, #ffffff 50%, var(--jade) 56%,
+        var(--nebelweiss) 62%, var(--nebelweiss) 100%);
+    background-size:300% 100%;
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent;
+    animation:reflex 7s ease-in-out infinite;
+  }
+  @keyframes reflex{
+    0%   { background-position:120% 0; }
+    20%  { background-position:-20% 0; } /* ~1.4s Durchlauf */
+    100% { background-position:-20% 0; } /* danach Ruhe */
+  }
+  #untertitel{ font-size:12px; opacity:.6; margin-top:2px; }
+
+  /* Untere Leiste */
+  #leiste{ position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0) + 14px);
+    display:flex; align-items:center; justify-content:center; gap:14px; z-index:5; padding:0 14px; }
+  .taste{ flex:1; max-width:160px; height:56px; border-radius:16px; border:1px solid rgba(233,227,216,.22);
+    background:rgba(233,227,216,.06); color:var(--nebelweiss); font-size:15px; font-weight:600;
+    display:flex; align-items:center; justify-content:center; gap:8px; backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px); user-select:none; }
+  .taste:active{ transform:scale(.96); }
+  #tasteLoeschen{ border-color:rgba(201,138,91,.55); }
+  #tasteBehalten{ border-color:rgba(111,195,161,.55); }
+
+  /* Rückgängig-Knopf (unten rechts, über der Leiste) */
+  #rueck{ position:fixed; right:16px; bottom:calc(env(safe-area-inset-bottom,0) + 82px);
+    height:56px; min-width:56px; padding:0 18px; border-radius:18px;
+    background:rgba(233,227,216,.08); color:var(--nebelweiss); border:2px solid rgba(233,227,216,.25);
+    display:none; align-items:center; justify-content:center; gap:8px; font-size:14px; font-weight:600;
+    z-index:6; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); user-select:none;
+    transition:transform .12s ease; }
+  #rueck.zeigen{ display:flex; }
+  #rueck:active{ transform:scale(.94); }
+  #rueck.loeschrand{ border-color:var(--kupfer); }
+  #rueck.behaltrand{ border-color:var(--jade); }
+
+  /* Statuszeile oben */
+  #status{ position:fixed; top:calc(env(safe-area-inset-top,0) + 56px); left:0; right:0;
+    text-align:center; font-size:12px; opacity:.7; z-index:5; pointer-events:none; }
+
+  /* Fehler-Overlay (zeigt JS-Fehler sichtbar, kein Blackscreen) */
+  #fehler{ position:fixed; inset:0; background:rgba(11,33,39,.96); color:#ffd7c2; z-index:99;
+    display:none; padding:24px; font:13px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap;
+    overflow:auto; }
+
+  /* Werte-Panel */
+  #werteKnopf{ position:fixed; left:16px; bottom:calc(env(safe-area-inset-bottom,0) + 82px);
+    height:40px; padding:0 14px; border-radius:14px; background:rgba(233,227,216,.06);
+    border:1px solid rgba(233,227,216,.2); color:var(--nebelweiss); font-size:12px; z-index:6;
+    user-select:none; }
+  #werte{ position:fixed; left:12px; right:12px; bottom:132px; z-index:8; display:none;
+    background:rgba(8,24,29,.95); border:1px solid rgba(233,227,216,.18); border-radius:16px;
+    padding:14px 16px; max-height:52vh; overflow:auto; }
+  #werte.zeigen{ display:block; }
+  #werte h3{ margin:0 0 8px; font-size:13px; font-weight:600; opacity:.85; }
+  .regler{ display:flex; align-items:center; gap:10px; margin:7px 0; font-size:12px; }
+  .regler label{ flex:0 0 42%; opacity:.8; }
+  .regler input{ flex:1; }
+  .regler span{ flex:0 0 46px; text-align:right; opacity:.75; font-variant-numeric:tabular-nums; }
+  #werte .reihe{ display:flex; gap:8px; margin-top:10px; }
+  #werte button{ flex:1; height:36px; border-radius:10px; border:1px solid rgba(233,227,216,.2);
+    background:rgba(233,227,216,.05); color:var(--nebelweiss); font-size:12px; }
+  #fotoWahl{ display:none; }
+</style>
+</head>
+<body>
+<div id="buehne">
+  <canvas id="gl"></canvas>
+  <canvas id="overlay"></canvas>
+</div>
+
+<div id="kopf">
+  <div id="titel">Zupf &amp; Weg</div>
+  <div id="untertitel">Gefühl-Vorschau · links wischen = löschen · rechts = behalten</div>
+</div>
+<div id="status">Lade …</div>
+
+<button id="rueck" aria-label="Letzte Entscheidung rückgängig machen">↶ Rückgängig</button>
+
+<div id="leiste">
+  <div class="taste" id="tasteLoeschen">✕ Löschen</div>
+  <div class="taste" id="tasteBehalten">✓ Behalten</div>
+</div>
+
+<button id="werteKnopf">Werte</button>
+<div id="werte">
+  <h3>Gefühl abstimmen (live) — sag mir, welche Werte sich gut anfühlen</h3>
+  <div id="reglerListe"></div>
+  <div class="reihe">
+    <button id="fotoLaden">Eigenes Testfoto</button>
+    <button id="werteKopieren">Werte kopieren</button>
+    <button id="werteReset">Zurücksetzen</button>
+  </div>
+  <input type="file" id="fotoWahl" accept="image/*" multiple />
+</div>
+
+<div id="fehler"></div>
+
+<script>
+"use strict";
+/* ============================================================================
+   Zupf & Weg — Gefühl-Vorschau (WebGL2 + XPBD-Weichkörper)
+   Zweck: das Gummi-Gefühl im Browser erlebbar machen, BEVOR es nativ gebaut wird.
+   Dieselbe Physik-Idee (fester Zeitschritt, Positions-Constraints) wandert spaeter
+   nach Kotlin. Alle fuehlbaren Zahlen stehen in GEFUEHL und sind live regelbar.
+   ========================================================================== */
+
+/* Fehler sichtbar machen – wichtig, weil der Entwickler das Rendering nicht sieht. */
+function zeigeFehler(txt){
+  const el = document.getElementById('fehler');
+  el.style.display = 'block';
+  el.textContent = 'Es ist ein Fehler aufgetreten (bitte Michael diesen Text schicken):\n\n' + txt;
+}
+window.addEventListener('error', e => zeigeFehler((e.error && e.error.stack) || e.message));
+window.addEventListener('unhandledrejection', e => zeigeFehler('Promise: ' + (e.reason && (e.reason.stack||e.reason))));
+
+/* ----------------------------- Fuehlbare Werte ---------------------------- */
+const GEFUEHL_STANDARD = {
+  steifigkeit:      0.85,  // wie fest die Gummihaut ihre Form haelt (0..1)
+  daempfung:        0.12,  // wie schnell Schwingungen abklingen (0..1; hoeher = ruhiger)
+  rueckstellkraft:  0.055, // wie stark das Foto zur Mitte zurueckzieht (Federn)
+  rueckstellSteigend:1.8,  // Widerstand steigt mit Dehnung (Exponent)
+  woelbung:         0.42,  // wie weit sich das Material unter dem Finger nach vorn woelbt
+  woelbRadius:      0.38,  // Reichweite der Woelbung
+  schwelle:         0.30,  // Anteil der Breite, ab dem die Entscheidung einrastet
+  flinkSchwelle:    1.9,   // ab dieser Wisch-Geschwindigkeit sofort entscheiden
+  atmen:            0.012, // Staerke des Ruhe-Atmens
+  neigung:          4.0,   // max. Neigung in Grad (Parallax/Sensor)
+  loeschDauer:      460,   // ms "alles wird weich"
+  behaltDauer:      560,   // ms "alles wird fest"
+  rueckDauer:       350,   // ms Rueckgaengig
+  fadenZahl:        7,     // Klebefaeden 5..9
+  substufen:        6      // Physik-Substeps pro Frame
+};
+let GEFUEHL = Object.assign({}, GEFUEHL_STANDARD);
+
+/* ----------------------------- WebGL-Setup -------------------------------- */
+const glCanvas = document.getElementById('gl');
+const gl = glCanvas.getContext('webgl2', {antialias:true, premultipliedAlpha:false});
+if(!gl){ zeigeFehler('Dein Browser unterstützt kein WebGL2. Bitte einen aktuellen Browser nutzen.'); throw new Error('no webgl2'); }
+const ov = document.getElementById('overlay');
+const ox = ov.getContext('2d');
+
+function kompiliere(typ, quelle){
+  const s = gl.createShader(typ);
+  gl.shaderSource(s, quelle); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader: ' + gl.getShaderInfoLog(s));
+  return s;
+}
+const vsrc = `#version 300 es
+in vec3 aPos; in vec3 aNormal; in vec2 aUV;
+uniform mat4 uMVP;
+out vec3 vN; out vec2 vUV;
+void main(){ vN=aNormal; vUV=aUV; gl_Position = uMVP*vec4(aPos,1.0); }`;
+const fsrc = `#version 300 es
+precision highp float;
+in vec3 vN; in vec2 vUV;
+uniform sampler2D uTex;
+uniform float uGlass;   // 0..1 behalten (Glas)
+uniform float uDelete;  // 0..1 loeschen (weich/kupfer)
+uniform float uSweep;   // Position des Reflex-Bands 0..1
+uniform float uAlpha;
+out vec4 frag;
+void main(){
+  vec3 N = normalize(vN);
+  vec3 L = normalize(vec3(0.35,0.55,0.85));
+  vec3 V = vec3(0.0,0.0,1.0);
+  vec3 base = texture(uTex, vUV).rgb;
+  float diff = clamp(dot(N,L),0.0,1.0);
+  vec3 H = normalize(L+V);
+  float spec = pow(clamp(dot(N,H),0.0,1.0), mix(22.0,130.0,uGlass));
+  float fres = pow(1.0 - clamp(dot(N,V),0.0,1.0), 3.0);
+  vec3 col = base*(0.74 + 0.34*diff);
+  col += vec3(0.92,0.96,1.0)*spec*mix(0.45,1.3,uGlass);
+  col += vec3(0.70,0.85,0.80)*fres*(0.14 + 0.5*uGlass);
+  if(uGlass>0.001){
+    float band = smoothstep(0.10,0.0, abs((vUV.x*0.6+vUV.y*0.4) - uSweep));
+    col += vec3(0.44,0.76,0.63)*band*uGlass;          // jadegruener Reflex
+    col = mix(col, col*vec3(0.92,1.06,1.0), uGlass*0.25);
+  }
+  if(uDelete>0.001){
+    col = mix(col, col*vec3(1.15,0.68,0.42), uDelete*0.65); // kupfer
+    col *= (1.0 - 0.33*uDelete);
+  }
+  frag = vec4(col, uAlpha);
+}`;
+const prog = gl.createProgram();
+gl.attachShader(prog, kompiliere(gl.VERTEX_SHADER, vsrc));
+gl.attachShader(prog, kompiliere(gl.FRAGMENT_SHADER, fsrc));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Link: ' + gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const loc = {
+  aPos: gl.getAttribLocation(prog,'aPos'),
+  aNormal: gl.getAttribLocation(prog,'aNormal'),
+  aUV: gl.getAttribLocation(prog,'aUV'),
+  uMVP: gl.getUniformLocation(prog,'uMVP'),
+  uTex: gl.getUniformLocation(prog,'uTex'),
+  uGlass: gl.getUniformLocation(prog,'uGlass'),
+  uDelete: gl.getUniformLocation(prog,'uDelete'),
+  uSweep: gl.getUniformLocation(prog,'uSweep'),
+  uAlpha: gl.getUniformLocation(prog,'uAlpha'),
+};
+
+/* ----------------------------- Matrizen (mat4) ---------------------------- */
+function perspektive(fovy, aspect, nah, fern){
+  const f = 1/Math.tan(fovy/2), nf = 1/(nah-fern);
+  return [ f/aspect,0,0,0,  0,f,0,0,  0,0,(fern+nah)*nf,-1,  0,0,2*fern*nah*nf,0 ];
+}
+function multm(a,b){
+  const o = new Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){
+    o[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
+  }
+  return o;
+}
+function translate(x,y,z){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]; }
+function rotX(a){ const c=Math.cos(a),s=Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]; }
+function rotY(a){ const c=Math.cos(a),s=Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]; }
+
+/* ----------------------------- Gitter ------------------------------------- */
+const GW = 24, GH = 32;             // Gitterpunkte (Vorschau: leicht gehalten)
+const HW = 0.72, HH = 0.96;         // halbe Breite/Hoehe der Foto-Karte (Hochformat 3:4)
+const N = GW*GH;
+// Partikel-Arrays
+const px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N); // Position
+const qx = new Float32Array(N), qy = new Float32Array(N), qz = new Float32Array(N); // vorherige Position
+const rx = new Float32Array(N), ry = new Float32Array(N);                           // Ruhelage (xy)
+const posBuf = new Float32Array(N*3), nrmBuf = new Float32Array(N*3), uvBuf = new Float32Array(N*2);
+
+function idx(i,j){ return j*GW+i; }
+function setzeRuhe(){
+  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
+    const u = i/(GW-1), v = j/(GH-1);
+    const x = (u*2-1)*HW, y = (1 - v*2)*HH;   // oben = +y
+    const k = idx(i,j);
+    rx[k]=x; ry[k]=y;
+    px[k]=x; py[k]=y; pz[k]=0;
+    qx[k]=x; qy[k]=y; qz[k]=0;
+    uvBuf[k*2]=u; uvBuf[k*2+1]=v;
+  }
+}
+setzeRuhe();
+
+// Abstands-Constraints (Struktur + Scher + Biege) vorberechnen: Paare + Ruhelaenge
+const paare = [];
+function fuegePaar(a,b){
+  const dx=rx[a]-rx[b], dy=ry[a]-ry[b];
+  paare.push(a,b, Math.hypot(dx,dy));
+}
+for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
+  const k=idx(i,j);
+  if(i+1<GW) fuegePaar(k, idx(i+1,j));           // horizontal
+  if(j+1<GH) fuegePaar(k, idx(i,j+1));           // vertikal
+  if(i+1<GW&&j+1<GH) fuegePaar(k, idx(i+1,j+1)); // scher
+  if(i+1<GW&&j-1>=0) fuegePaar(k, idx(i+1,j-1)); // scher
+  if(i+2<GW) fuegePaar(k, idx(i+2,j));           // biege
+  if(j+2<GH) fuegePaar(k, idx(i,j+2));           // biege
+}
+const paarF = new Float32Array(paare);
+const paarAnz = paarAnzahl();
+function paarAnzahl(){ return paare.length/3; }
+
+// Indexpuffer (Dreiecke)
+const indizes = [];
+for(let j=0;j<GH-1;j++) for(let i=0;i<GW-1;i++){
+  const a=idx(i,j), b=idx(i+1,j), c=idx(i,j+1), d=idx(i+1,j+1);
+  indizes.push(a,b,c, b,d,c);
+}
+const idxArr = new Uint16Array(indizes);
+
+// GL-Puffer
+const vboPos = gl.createBuffer(), vboNrm = gl.createBuffer(), vboUV = gl.createBuffer(), ebo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vboUV); gl.bufferData(gl.ARRAY_BUFFER, uvBuf, gl.STATIC_DRAW);
+gl.enableVertexAttribArray(loc.aUV); gl.vertexAttribPointer(loc.aUV,2,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+
+/* ----------------------------- Textur / "Foto" ---------------------------- */
+const tex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+// Prozedurale "Erinnerungs"-Fotos als Platzhalter (bis echte Testfotos geladen werden)
+const fotoCanvas = document.createElement('canvas'); fotoCanvas.width=600; fotoCanvas.height=800;
+const fc = fotoCanvas.getContext('2d');
+const szenen = [
+  {himmel:['#2a4a63','#e6b98a'], boden:'#20323a', sonne:'#ffe3b0', motiv:'berge'},
+  {himmel:['#3a3350','#c98a5b'], boden:'#141f24', sonne:'#ffd9a0', motiv:'meer'},
+  {himmel:['#1f3b44','#6fc3a1'], boden:'#15242a', sonne:'#eaf7ef', motiv:'wald'},
+  {himmel:['#402a2f','#d79a6a'], boden:'#1a1416', sonne:'#ffd0a0', motiv:'stadt'},
+];
+let szeneNr = 0;
+function malePlatzhalter(s, nr){
+  const g = fc.createLinearGradient(0,0,0,800);
+  g.addColorStop(0, s.himmel[0]); g.addColorStop(0.6, s.himmel[1]);
+  fc.fillStyle=g; fc.fillRect(0,0,600,800);
+  // Sonne
+  fc.fillStyle=s.sonne; fc.beginPath(); fc.arc(430,220,70,0,7); fc.fill();
+  // Boden / Motiv-Silhouette
+  fc.fillStyle=s.boden;
+  fc.beginPath(); fc.moveTo(0,800);
+  for(let x=0;x<=600;x+=30){ fc.lineTo(x, 520 + Math.sin(x*0.02+nr)*60 + (x%120<60?40:0)); }
+  fc.lineTo(600,800); fc.closePath(); fc.fill();
+  // Rahmen + Nummer, damit man das Wechseln der Fotos sieht
+  fc.fillStyle='rgba(233,227,216,.85)'; fc.font='bold 42px sans-serif';
+  fc.fillText('Erinnerung '+(nr+1), 36, 740);
+}
+function ladePlatzhalter(nr){
+  const s = szenen[nr % szenen.length];
+  malePlatzhalter(s, nr);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE, fotoCanvas);
+}
+let eigeneFotos = [];   // geladene echte Testfotos (Image-Objekte)
+function ladeBild(imgOderCanvas){
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE, imgOderCanvas);
+}
+function zeigeFoto(nr){
+  if(eigeneFotos.length>0){ ladeBild(eigeneFotos[nr % eigeneFotos.length]); }
+  else { ladePlatzhalter(nr); }
+}
+
+/* ----------------------------- Zustand ------------------------------------ */
+const ZUSTAND = { RUHE:0, GRIFF:1, ENTSCHEIDET:2 };
+let zustand = ZUSTAND.RUHE;
+let fotoNr = 0;                 // welches Foto aktuell in der Mitte liegt
+let griffK = -1;               // gegriffener Partikel-Index
+let griffZielX=0, griffZielY=0;// Fingerziel in Modellkoordinaten
+let griffStartZeit=0, letzteFingerX=0, fingerVX=0, letzteZeit=0;
+let glass=0, del=0, sweep=0, alpha=1; // Render-Uniform-Zustaende
+let stapel=0;                  // behaltene Fotos (Glasstapel)
+let verlauf=[];                // {typ:'loeschen'|'behalten', fotoNr}
+// Animations-Steuerung
+let anim=null; // {art, t0, dauer, von, nach, cb}
+
+/* ----------------------------- Sim: ein Schritt --------------------------- */
+function simSchritt(dtSub){
+  const d = 1 - GEFUEHL.daempfung;
+  for(let k=0;k<N;k++){
+    // Verlet-Integration (floatend, keine Schwerkraft)
+    const nx = px[k] + (px[k]-qx[k])*d;
+    const ny = py[k] + (py[k]-qy[k])*d;
+    const nz = pz[k] + (pz[k]-qz[k])*d;
+    qx[k]=px[k]; qy[k]=py[k]; qz[k]=pz[k];
+    px[k]=nx; py[k]=ny; pz[k]=nz;
+  }
+  // Constraint-Projektion
+  const iter = 2;
+  for(let it=0; it<iter; it++){
+    // Abstands-Constraints
+    for(let p=0; p<paarF.length; p+=3){
+      const a=paarF[p]|0, b=paarF[p+1]|0, rest=paarF[p+2];
+      let dx=px[b]-px[a], dy=py[b]-py[a], dz=pz[b]-pz[a];
+      let len=Math.hypot(dx,dy,dz); if(len<1e-6) continue;
+      const diff=(len-rest)/len * 0.5 * GEFUEHL.steifigkeit;
+      dx*=diff; dy*=diff; dz*=diff;
+      px[a]+=dx; py[a]+=dy; pz[a]+=dz;
+      px[b]-=dx; py[b]-=dy; pz[b]-=dz;
+    }
+  }
+  // Rueckstellkraft zur Ruhelage (Federn) – steigt mit Dehnung
+  const rk = GEFUEHL.rueckstellkraft;
+  for(let k=0;k<N;k++){
+    const ex = rx[k]-px[k], ey = ry[k]-py[k];
+    const dist = Math.hypot(ex,ey);
+    const kraft = rk * (1 + Math.pow(dist, GEFUEHL.rueckstellSteigend));
+    px[k]+=ex*kraft; py[k]+=ey*kraft;
+    pz[k]+= (0 - pz[k]) * (rk*2.2);   // z zieht zur Ebene zurueck
+  }
+  // Griff: gegriffenen Punkt stark an Finger binden + Woelbung nach vorn
+  if(zustand===ZUSTAND.GRIFF && griffK>=0){
+    px[griffK]=griffZielX; py[griffK]=griffZielY;
+    const wr = GEFUEHL.woelbRadius, w = GEFUEHL.woelbung;
+    for(let k=0;k<N;k++){
+      const dx=rx[k]-rx[griffK], dy=ry[k]-ry[griffK];
+      const dd=dx*dx+dy*dy;
+      const fall = Math.exp(-dd/(wr*wr));
+      pz[k]+= (w*fall - pz[k]) * 0.35;   // weiche Woelbung, nach aussen abfallend
+    }
+  }
+  // NaN-Waechter: ungueltige Werte -> sauberer Reset in die Ruhelage
+  if(!isFinite(px[0]) || !isFinite(py[0]) || !isFinite(pz[0])){
+    setzeRuhe(); zustand=ZUSTAND.RUHE; griffK=-1;
+  }
+}
+
+/* ----------------------------- Normalen ----------------------------------- */
+function baueMesh(atmenZ){
+  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
+    const k=idx(i,j);
+    posBuf[k*3]=px[k]; posBuf[k*3+1]=py[k]; posBuf[k*3+2]=pz[k]+atmenZ*Math.sin((i+j)*0.3);
+  }
+  // Normalen aus Nachbarn
+  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
+    const k=idx(i,j);
+    const il=idx(Math.max(0,i-1),j), ir=idx(Math.min(GW-1,i+1),j);
+    const jd=idx(i,Math.max(0,j-1)), ju=idx(i,Math.min(GH-1,j+1));
+    const tx=posBuf[ir*3]-posBuf[il*3], ty=posBuf[ir*3+1]-posBuf[il*3+1], tz=posBuf[ir*3+2]-posBuf[il*3+2];
+    const bx=posBuf[ju*3]-posBuf[jd*3], by=posBuf[ju*3+1]-posBuf[jd*3+1], bz=posBuf[ju*3+2]-posBuf[jd*3+2];
+    let nx=ty*bz-tz*by, ny=tz*bx-tx*bz, nz=tx*by-ty*bx;
+    const l=Math.hypot(nx,ny,nz)||1; nrmBuf[k*3]=nx/l; nrmBuf[k*3+1]=ny/l; nrmBuf[k*3+2]=nz/l;
+  }
+}
+
+/* ----------------------------- Kamera / Fit ------------------------------- */
+let proj, camDist=3, fitX=1, fitY=1, aspect=1;
+const FOV = 42*Math.PI/180;
+function passeGroesse(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const w = Math.floor(window.innerWidth*dpr), h = Math.floor(window.innerHeight*dpr);
+  glCanvas.width=w; glCanvas.height=h; ov.width=w; ov.height=h;
+  gl.viewport(0,0,w,h);
+  aspect = w/h;
+  const t = Math.tan(FOV/2);
+  const camV = (HH*1.18)/t;
+  const camH = (HW*1.12)/(t*aspect);
+  camDist = Math.max(camV, camH);
+  proj = perspektive(FOV, aspect, 0.1, 50);
+  // Fit-Faktoren fuer Finger->Modell (ohne Neigung)
+  const mvp = multm(proj, translate(0,0,-camDist));
+  const projiziere=(x,y)=>{ const cw = mvp[3]*x+mvp[7]*y+mvp[15]; return [ (mvp[0]*x+mvp[4]*y+mvp[12])/cw, (mvp[1]*x+mvp[5]*y+mvp[13])/cw ]; };
+  fitX = projiziere(HW,0)[0]; fitY = projiziere(0,HH)[1];
+}
+window.addEventListener('resize', passeGroesse); passeGroesse();
+
+function fingerZuModell(clientX, clientY){
+  const ndcX = (clientX/window.innerWidth)*2-1;
+  const ndcY = 1-(clientY/window.innerHeight)*2;
+  return [ ndcX/fitX*HW, ndcY/fitY*HH ];
+}
+
+/* ----------------------------- Eingabe ------------------------------------ */
+function naechsterPartikel(mx,my){
+  let best=-1, bd=1e9;
+  for(let k=0;k<N;k++){ const d=(rx[k]-mx)**2+(ry[k]-my)**2; if(d<bd){bd=d;best=k;} }
+  return best;
+}
+function vibr(ms){ if(navigator.vibrate) try{navigator.vibrate(ms);}catch(e){} }
+
+function zeigerStart(x,y){
+  if(zustand===ZUSTAND.ENTSCHEIDET) return;
+  const [mx,my]=fingerZuModell(x,y);
+  griffK=naechsterPartikel(mx,my);
+  griffZielX=mx; griffZielY=my;
+  zustand=ZUSTAND.GRIFF;
+  griffStartZeit=performance.now(); letzteFingerX=mx; letzteZeit=griffStartZeit; fingerVX=0;
+  vibr(8); // feiner Tick beim Anfassen
+}
+function zeigerBewegt(x,y){
+  if(zustand!==ZUSTAND.GRIFF) return;
+  const [mx,my]=fingerZuModell(x,y);
+  griffZielX=mx; griffZielY=my;
+  const jetzt=performance.now(), dt=Math.max(1,(jetzt-letzteZeit));
+  fingerVX = (mx-letzteFingerX)/(dt/1000);
+  letzteFingerX=mx; letzteZeit=jetzt;
+  aktualisiereKantenFarbe();
+}
+function zeigerEnde(){
+  if(zustand!==ZUSTAND.GRIFF) return;
+  const auslenkung = griffZielX;                  // horizontale Position des Fingers
+  const schnell = Math.abs(fingerVX) > GEFUEHL.flinkSchwelle;
+  const ueber = Math.abs(auslenkung) > GEFUEHL.schwelle*HW*2;
+  if(ueber || schnell){
+    const links = (auslenkung<0) || (schnell && fingerVX<0);
+    starteEntscheidung(links ? 'loeschen' : 'behalten');
+  } else {
+    zustand=ZUSTAND.RUHE; griffK=-1;              // zurueckfedern (Sim erledigt das)
+    setzeKantenFarbe(0);
+  }
+}
+glCanvas.addEventListener('pointerdown', e=>{ glCanvas.setPointerCapture(e.pointerId); zeigerStart(e.clientX,e.clientY); });
+glCanvas.addEventListener('pointermove', e=> zeigerBewegt(e.clientX,e.clientY));
+glCanvas.addEventListener('pointerup', zeigerEnde);
+glCanvas.addEventListener('pointercancel', zeigerEnde);
+
+/* ----------------------------- Entscheidung + Animationen ----------------- */
+function starteEntscheidung(typ){
+  zustand=ZUSTAND.ENTSCHEIDET; griffK=-1;
+  vibr(typ==='loeschen'? 24 : [12,30,12]);
+  verlauf.push({typ, fotoNr});
+  anim = { art:typ, t0:performance.now(), dauer: typ==='loeschen'?GEFUEHL.loeschDauer:GEFUEHL.behaltDauer };
+  if(typ==='behalten') stapel++;
+  zeigeRueckKnopf(typ);
+}
+function naechstesFoto(){
+  fotoNr++; setzeRuhe(); zeigeFoto(fotoNr);
+  glass=0; del=0; alpha=1; zustand=ZUSTAND.RUHE; anim=null;
+  // kleines "Nachruecken aus der Tiefe"
+  for(let k=0;k<N;k++){ pz[k]=-0.6; qz[k]=-0.6; }
+}
+
+function starteRueckgaengig(){
+  if(verlauf.length===0 || zustand===ZUSTAND.ENTSCHEIDET) return;
+  const letzte = verlauf.pop();
+  if(letzte.typ==='behalten') stapel=Math.max(0,stapel-1);
+  fotoNr = letzte.fotoNr;
+  setzeRuhe(); zeigeFoto(fotoNr);
+  glass=0; del=0; alpha=1; zustand=ZUSTAND.RUHE;
+  anim = { art:'rueck_'+letzte.typ, t0:performance.now(), dauer:GEFUEHL.rueckDauer };
+  vibr(10);
+  // Startversatz je nachdem, woher das Foto "zurueckkommt"
+  const vonLinks = letzte.typ==='loeschen';
+  for(let k=0;k<N;k++){ px[k]+= vonLinks? -0.9 : 0.9; qx[k]=px[k]; }
+  if(verlauf.length===0) versteckeRueckKnopf(); else zeigeRueckKnopf(verlauf[verlauf.length-1].typ);
+}
+
+/* ----------------------------- Render-Schleife ---------------------------- */
+let tiltX=0, tiltY=0, zielTiltX=0, zielTiltY=0;
+glCanvas.addEventListener('pointermove', e=>{
+  if(zustand===ZUSTAND.GRIFF) return;
+  const nx=(e.clientX/window.innerWidth)*2-1, ny=(e.clientY/window.innerHeight)*2-1;
+  zielTiltY = nx*GEFUEHL.neigung*Math.PI/180;
+  zielTiltX = ny*GEFUEHL.neigung*Math.PI/180;
+});
+// Sensor-Neigung auf dem Handy (nach erster Beruehrung angefragt)
+let sensorAngefragt=false;
+function frageNeigung(){
+  if(sensorAngefragt) return; sensorAngefragt=true;
+  const start=()=> window.addEventListener('deviceorientation', e=>{
+    if(e.gamma==null) return;
+    zielTiltY = Math.max(-1,Math.min(1,e.gamma/30))*GEFUEHL.neigung*Math.PI/180;
+    zielTiltX = Math.max(-1,Math.min(1,(e.beta-45)/30))*GEFUEHL.neigung*Math.PI/180;
+  });
+  if(typeof DeviceOrientationEvent!=='undefined' && DeviceOrientationEvent.requestPermission){
+    DeviceOrientationEvent.requestPermission().then(r=>{ if(r==='granted') start(); }).catch(()=>{});
+  } else start();
+}
+window.addEventListener('pointerdown', frageNeigung, {once:true});
+
+let tPrev=performance.now(), fpsAkk=0, fpsN=0, fpsAnzeige=0;
+function rahmen(t){
+  const dt = Math.min(0.05, (t-tPrev)/1000); tPrev=t;
+
+  // Animations-Zustand (Entscheidung / Rueckgaengig)
+  let atmenZ = GEFUEHL.atmen * Math.sin(t*0.0016);
+  if(anim){
+    const p = Math.min(1,(t-anim.t0)/anim.dauer);
+    const e = p*p*(3-2*p); // sanftes Easing
+    if(anim.art==='loeschen'){
+      del=e; alpha=1-e*0.9;
+      // in einen Spalt am linken Rand saugen + verdrehen + duenner
+      for(let k=0;k<N;k++){
+        const zx=-HW-0.2, zy=ry[k]*(1-e*0.7);
+        px[k]+=(zx-px[k])*0.18*e; py[k]+=(zy-py[k])*0.12*e;
+        pz[k]+=Math.sin(ry[k]*6+e*6)*0.02*e;
+      }
+      if(p>=1) naechstesFoto();
+    } else if(anim.art==='behalten'){
+      glass=e; sweep=e; alpha=1;
+      for(let k=0;k<N;k++){ px[k]+=(rx[k]-px[k])*0.4; py[k]+=(ry[k]-py[k])*0.4; pz[k]*=0.7; } // glatt/fest
+      if(p>0.6){ const q=(p-0.6)/0.4; for(let k=0;k<N;k++){ px[k]+= (HW*2.5)*0.06*q; } } // nach rechts schieben
+      if(p>=1) naechstesFoto();
+    } else if(anim.art.startsWith('rueck_')){
+      del=0; glass=0; alpha=1;   // Sim zieht das Foto zurueck in die Mitte
+      if(p>=1) anim=null;
+    }
+  } else {
+    glass += (0-glass)*0.2; del += (0-del)*0.2;
+  }
+
+  // Physik mit festem Zeitschritt
+  const sub = Math.max(1, GEFUEHL.substufen|0);
+  const dtSub = (1/60)/sub;
+  for(let s=0;s<sub;s++) simSchritt(dtSub);
+
+  // Mesh + Normalen
+  baueMesh(atmenZ);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vboPos); gl.bufferData(gl.ARRAY_BUFFER, posBuf, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vboNrm); gl.bufferData(gl.ARRAY_BUFFER, nrmBuf, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(loc.aNormal); gl.vertexAttribPointer(loc.aNormal,3,gl.FLOAT,false,0,0);
+
+  // Neigung glaetten
+  tiltX += (zielTiltX-tiltX)*0.08; tiltY += (zielTiltY-tiltY)*0.08;
+  const model = multm(rotY(tiltY), rotX(tiltX));
+  const mvp = multm(proj, multm(translate(0,0,-camDist), model));
+
+  gl.clearColor(0.043,0.129,0.153,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniformMatrix4fv(loc.uMVP,false,mvp);
+  gl.uniform1i(loc.uTex,0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.uniform1f(loc.uGlass,glass); gl.uniform1f(loc.uDelete,del); gl.uniform1f(loc.uSweep,sweep); gl.uniform1f(loc.uAlpha,alpha);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+  gl.drawElements(gl.TRIANGLES, idxArr.length, gl.UNSIGNED_SHORT, 0);
+
+  // Overlay: Klebefaeden + Glasstapel + Statuszeile
+  zeichneOverlay(t);
+
+  // FPS
+  fpsAkk+=dt; fpsN++;
+  if(fpsAkk>=0.5){ fpsAnzeige=Math.round(fpsN/fpsAkk); fpsAkk=0; fpsN=0;
+    document.getElementById('status').textContent =
+      `Foto ${fotoNr+1} · behalten: ${stapel} · ~${fpsAnzeige} fps`;
+  }
+  requestAnimationFrame(rahmen);
+}
+
+/* ----------------------------- Overlay (2D) ------------------------------- */
+function zeichneOverlay(t){
+  ox.clearRect(0,0,ov.width,ov.height);
+  const dpr = Math.min(window.devicePixelRatio||1,2);
+  // Glasstapel rechts andeuten
+  if(stapel>0){
+    const n=Math.min(stapel,6);
+    for(let s=0;s<n;s++){
+      ox.fillStyle=`rgba(111,195,161,${0.10+0.03*s})`;
+      const bx=ov.width-18*dpr-s*5*dpr, by=ov.height*0.42+s*6*dpr;
+      ox.fillRect(bx, by, 10*dpr, 70*dpr);
+    }
+  }
+  // Klebefaeden beim Ziehen (zaeh, reissen einzeln) – einfache Vorschau-Version
+  if(zustand===ZUSTAND.GRIFF && griffK>=0){
+    const dehnung = Math.abs(griffZielX)/(HW);
+    if(dehnung>0.12){
+      const anz = GEFUEHL.fadenZahl|0;
+      ox.strokeStyle='rgba(233,227,216,0.35)';
+      for(let f=0;f<anz;f++){
+        const reiss = dehnung > (0.3 + f*0.08);   // obere Faeden reissen zuerst
+        if(reiss) continue;
+        ox.lineWidth = Math.max(0.5, (2.2 - dehnung*1.5))*dpr;
+        const sx = (0.5+ (griffZielX/HW)*0.22)*ov.width + (f-anz/2)*8*dpr;
+        const sy = ov.height*0.5;
+        ox.beginPath(); ox.moveTo(sx, sy);
+        ox.quadraticCurveTo(sx- (griffZielX>0?30:-30)*dpr, sy+40*dpr, sx, sy+90*dpr);
+        ox.stroke();
+      }
+    }
+  }
+}
+
+/* ----------------------------- Kanten-/Knopf-Farben ----------------------- */
+function aktualisiereKantenFarbe(){
+  const a = griffZielX/(GEFUEHL.schwelle*HW*2);
+  if(a<-0.6) setzeKantenFarbe(-1); else if(a>0.6) setzeKantenFarbe(1); else setzeKantenFarbe(0);
+}
+let letzteKante=0;
+function setzeKantenFarbe(v){
+  if(v!==letzteKante && v!==0) vibr(6);
+  letzteKante=v;
+  document.getElementById('tasteLoeschen').style.borderColor = v<0 ? 'var(--kupfer)' : 'rgba(201,138,91,.55)';
+  document.getElementById('tasteBehalten').style.borderColor = v>0 ? 'var(--jade)' : 'rgba(111,195,161,.55)';
+}
+const rueckEl = document.getElementById('rueck');
+function zeigeRueckKnopf(typ){
+  rueckEl.classList.add('zeigen');
+  rueckEl.classList.toggle('loeschrand', typ==='loeschen');
+  rueckEl.classList.toggle('behaltrand', typ==='behalten');
+  rueckEl.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260});
+}
+function versteckeRueckKnopf(){ rueckEl.classList.remove('zeigen'); }
+
+/* ----------------------------- UI-Verdrahtung ----------------------------- */
+rueckEl.addEventListener('click', ()=>{ vibr(12); starteRueckgaengig(); });
+document.getElementById('tasteLoeschen').addEventListener('click', ()=>{ if(zustand!==ZUSTAND.ENTSCHEIDET) starteEntscheidung('loeschen'); });
+document.getElementById('tasteBehalten').addEventListener('click', ()=>{ if(zustand!==ZUSTAND.ENTSCHEIDET) starteEntscheidung('behalten'); });
+
+// Werte-Panel
+const reglerDef = [
+  ['steifigkeit',0,1,0.01],['daempfung',0,0.4,0.01],['rueckstellkraft',0,0.2,0.005],
+  ['rueckstellSteigend',0,3,0.1],['woelbung',0,1,0.02],['woelbRadius',0.1,0.8,0.02],
+  ['schwelle',0.1,0.6,0.01],['flinkSchwelle',0.5,4,0.1],['atmen',0,0.05,0.002],
+  ['neigung',0,10,0.5],['loeschDauer',200,900,10],['behaltDauer',200,900,10],['substufen',2,10,1]
+];
+const reglerListe=document.getElementById('reglerListe');
+reglerDef.forEach(([key,min,max,step])=>{
+  const row=document.createElement('div'); row.className='regler';
+  row.innerHTML=`<label>${key}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${GEFUEHL[key]}"><span></span>`;
+  const inp=row.querySelector('input'), span=row.querySelector('span');
+  span.textContent=GEFUEHL[key];
+  inp.addEventListener('input',()=>{ GEFUEHL[key]=parseFloat(inp.value); span.textContent=inp.value; });
+  reglerListe.appendChild(row);
+});
+document.getElementById('werteKnopf').addEventListener('click',()=> document.getElementById('werte').classList.toggle('zeigen'));
+document.getElementById('werteReset').addEventListener('click',()=>{ GEFUEHL=Object.assign({},GEFUEHL_STANDARD);
+  reglerListe.querySelectorAll('.regler').forEach((r,i)=>{ const k=reglerDef[i][0]; r.querySelector('input').value=GEFUEHL[k]; r.querySelector('span').textContent=GEFUEHL[k]; }); });
+document.getElementById('werteKopieren').addEventListener('click',()=>{
+  const txt=JSON.stringify(GEFUEHL,null,2);
+  navigator.clipboard && navigator.clipboard.writeText(txt);
+  alert('Werte kopiert — schick sie Michael:\n\n'+txt);
+});
+document.getElementById('fotoLaden').addEventListener('click',()=> document.getElementById('fotoWahl').click());
+document.getElementById('fotoWahl').addEventListener('change', ev=>{
+  eigeneFotos=[]; const dateien=[...ev.target.files];
+  let geladen=0;
+  dateien.forEach(datei=>{
+    const img=new Image();
+    img.onload=()=>{ eigeneFotos.push(img); geladen++; if(geladen===1){ fotoNr=0; zeigeFoto(0);} };
+    img.src=URL.createObjectURL(datei);
+  });
+});
+
+/* ----------------------------- Start -------------------------------------- */
+for(let k=0;k<N;k++){ pz[k]=-0.6; qz[k]=-0.6; }  // erstes Foto rueckt aus der Tiefe ein
+zeigeFoto(0);
+requestAnimationFrame(rahmen);
+</script>
+</body>
+</html>
