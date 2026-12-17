@@ -8,11 +8,17 @@
   :root{
     --tintenpetrol:#0B2127; --nebelweiss:#E9E3D8; --jade:#6FC3A1; --kupfer:#C98A5B;
     --glanz-basis:#e4ddd1f7; --glanz-akzent:#e0a65a;   /* exakt wie f3-data-solutions.com */
+    --titel-font:"Fraunces";                            /* weiche, weiblichere Titel-Schrift (live waehlbar) */
   }
   /* Schriftart der Marke: Manrope (lokal gebündelt, wie font-display auf der f3-Seite) */
   @font-face{font-family:Manrope;font-weight:600;font-display:swap;src:url(fonts/manrope-latin-600-normal.woff2) format("woff2")}
   @font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url(fonts/manrope-latin-700-normal.woff2) format("woff2")}
   @font-face{font-family:Manrope;font-weight:800;font-display:swap;src:url(fonts/manrope-latin-800-normal.woff2) format("woff2")}
+  /* Weiche Titel-Schriften (alle OFL, lokal gebuendelt) */
+  @font-face{font-family:Fraunces;font-weight:500;font-display:swap;src:url(fonts/fraunces-500.woff2) format("woff2")}
+  @font-face{font-family:Fraunces;font-weight:600;font-display:swap;src:url(fonts/fraunces-600.woff2) format("woff2")}
+  @font-face{font-family:"Cormorant Garamond";font-weight:600;font-display:swap;src:url(fonts/cormorant-600.woff2) format("woff2")}
+  @font-face{font-family:Quicksand;font-weight:600;font-display:swap;src:url(fonts/quicksand-600.woff2) format("woff2")}
 
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ margin:0; height:100%; background:var(--tintenpetrol); color:var(--nebelweiss);
@@ -27,7 +33,7 @@
   /* ---- Titel mit exaktem Spiegel-Reflex (glanz-text) der f3-Seite ---- */
   #kopf{ position:fixed; top:env(safe-area-inset-top,0); left:0; right:0; text-align:center;
     padding:16px 10px 0; pointer-events:none; z-index:5; }
-  #titel{ font-family:Manrope,Inter,sans-serif; font-weight:800; font-size:30px; letter-spacing:-.035em;
+  #titel{ font-family:var(--titel-font),"Fraunces",Georgia,serif; font-weight:600; font-size:34px; letter-spacing:0;
     display:inline-block;
     background-image:linear-gradient(110deg,
       var(--glanz-basis) 0%, var(--glanz-basis) 38%,
@@ -117,6 +123,17 @@
     padding:5px 0; border-radius:7px; background:rgba(0,0,0,.28); border:1px solid rgba(233,227,216,.14);
     box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
   #werteReset{ width:100%; height:40px; margin-top:4px; color:var(--nebelweiss); font-size:13px; font-weight:700; }
+  .feldlabel{ font-size:11px; opacity:.6; margin:0 0 6px; font-weight:600; letter-spacing:.3px; text-transform:uppercase; }
+  .schriftwahl{ display:flex; gap:8px; margin:0 0 14px; }
+  .schriftwahl button{ flex:1; height:42px; border-radius:8px; color:var(--nebelweiss); font-size:14px;
+    border:1px solid rgba(233,227,216,.14);
+    background:linear-gradient(180deg, rgba(233,227,216,.07), rgba(0,0,0,.12));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .schriftwahl button.aktiv{ border-color:var(--kupfer);
+    background:linear-gradient(180deg, rgba(201,138,91,.24), rgba(201,138,91,.05)); }
+  .schriftwahl button[data-font="Fraunces"]{ font-family:Fraunces,serif; }
+  .schriftwahl button[data-font="Cormorant Garamond"]{ font-family:"Cormorant Garamond",serif; font-size:17px; }
+  .schriftwahl button[data-font="Quicksand"]{ font-family:Quicksand,sans-serif; }
 </style>
 </head>
 <body>
@@ -142,6 +159,13 @@
 <div id="werte">
   <div class="kopf"><span>Effekte abstimmen</span><span class="schliessen" id="werteZu">×</span></div>
   <div class="inhalt">
+    <div class="feldlabel">Titel-Schrift</div>
+    <div class="schriftwahl" id="schriftwahl">
+      <button data-font="Fraunces" class="aktiv">Fraunces</button>
+      <button data-font="Cormorant Garamond">Cormorant</button>
+      <button data-font="Quicksand">Quicksand</button>
+    </div>
+    <div class="feldlabel">Physik &amp; Gefühl</div>
     <div id="reglerListe"></div>
     <button class="m3d" id="werteReset">Zurücksetzen</button>
   </div>
@@ -269,7 +293,7 @@ function rotX(a){ const c=Math.cos(a),s=Math.sin(a); return [1,0,0,0, 0,c,s,0, 0
 function rotY(a){ const c=Math.cos(a),s=Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]; }
 
 /* ----------------------------- Gitter ------------------------------------- */
-const GW = 24, GH = 32;             // Gitterpunkte (Vorschau: leicht gehalten)
+const GW = 40, GH = 56;             // Gitterpunkte: hoeher aufgeloest = glattere Verformung/Licht, weniger "pixelig"
 const HW = 0.72, HH = 0.96;         // halbe Breite/Hoehe der Foto-Karte (Hochformat 3:4)
 const N = GW*GH;
 const px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N); // Position
@@ -319,12 +343,17 @@ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFF
 /* ----------------------------- Textur / "Foto" ---------------------------- */
 const tex = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, tex);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+// LINEAR_MIPMAP_LINEAR = weiche Verkleinerung ohne Flimmern/Treppen ("weniger pixelig")
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+// Anisotrope Filterung: scharf auch bei geneigter Flaeche (falls Geraet es kann)
+const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
+if(anisoExt){ const maxA=gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+  gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8,maxA)); }
 
-const fotoCanvas = document.createElement('canvas'); fotoCanvas.width=600; fotoCanvas.height=800;
+const fotoCanvas = document.createElement('canvas'); fotoCanvas.width=1024; fotoCanvas.height=1365;
 const fc = fotoCanvas.getContext('2d');
 const szenen = [
   {himmel:['#2a4a63','#e6b98a'], boden:'#20323a', sonne:'#ffe3b0'},
@@ -332,23 +361,50 @@ const szenen = [
   {himmel:['#1f3b44','#6fc3a1'], boden:'#15242a', sonne:'#eaf7ef'},
   {himmel:['#402a2f','#d79a6a'], boden:'#1a1416', sonne:'#ffd0a0'},
 ];
+function mische(a,b,t){
+  const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
+  const ar=(pa>>16)&255,ag=(pa>>8)&255,ab=pa&255, br=(pb>>16)&255,bg=(pb>>8)&255,bb=pb&255;
+  return `rgb(${Math.round(ar+(br-ar)*t)},${Math.round(ag+(bg-ag)*t)},${Math.round(ab+(bb-ab)*t)})`;
+}
 function malePlatzhalter(s, nr){
-  const g = fc.createLinearGradient(0,0,0,800);
-  g.addColorStop(0, s.himmel[0]); g.addColorStop(0.6, s.himmel[1]);
-  fc.fillStyle=g; fc.fillRect(0,0,600,800);
-  fc.fillStyle=s.sonne; fc.beginPath(); fc.arc(430,220,70,0,7); fc.fill();
-  fc.fillStyle=s.boden;
-  fc.beginPath(); fc.moveTo(0,800);
-  for(let x=0;x<=600;x+=30){ fc.lineTo(x, 520 + Math.sin(x*0.02+nr)*60 + (x%120<60?40:0)); }
-  fc.lineTo(600,800); fc.closePath(); fc.fill();
-  fc.fillStyle='rgba(233,227,216,.85)'; fc.font='bold 42px Manrope, sans-serif';
-  fc.fillText('Erinnerung '+(nr+1), 36, 740);
+  const W=fotoCanvas.width, H=fotoCanvas.height;
+  // Weicher Himmel
+  const g = fc.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, s.himmel[0]); g.addColorStop(0.55, s.himmel[1]); g.addColorStop(1, s.boden);
+  fc.fillStyle=g; fc.fillRect(0,0,W,H);
+  // Weicher Sonnen-Schein (radialer Glow, additiv)
+  const sx=W*0.72, sy=H*0.28, sr=W*0.55;
+  const sg=fc.createRadialGradient(sx,sy,0, sx,sy,sr);
+  sg.addColorStop(0, s.sonne); sg.addColorStop(0.16, s.sonne); sg.addColorStop(1,'rgba(0,0,0,0)');
+  fc.globalCompositeOperation='lighter'; fc.fillStyle=sg; fc.fillRect(0,0,W,H);
+  fc.globalCompositeOperation='source-over';
+  // Mehrere weiche Huegel-Schichten (hinten heller, vorne dunkler) = Tiefe
+  for(let layer=0; layer<3; layer++){
+    const yb = H*(0.55+layer*0.13), amp = 90 - layer*16, phase = nr + layer*1.7, t=layer/2;
+    const lg = fc.createLinearGradient(0,yb-160,0,H);
+    lg.addColorStop(0, mische(s.himmel[1], s.boden, 0.35+0.3*t)); lg.addColorStop(1, s.boden);
+    fc.fillStyle=lg; fc.beginPath(); fc.moveTo(0,H);
+    for(let x=0;x<=W;x+=6){ fc.lineTo(x, yb + Math.sin(x*0.004+phase)*amp + Math.sin(x*0.013+phase*2)*amp*0.4); }
+    fc.lineTo(W,H); fc.closePath(); fc.fill();
+  }
+  // Sanfte Vignette
+  const vg=fc.createRadialGradient(W/2,H*0.44,H*0.3, W/2,H*0.5,H*0.85);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.45)');
+  fc.fillStyle=vg; fc.fillRect(0,0,W,H);
+  // Feiner Film-Korn -> wirkt photographisch statt "digital/pixelig"
+  const bild=fc.getImageData(0,0,W,H), d=bild.data;
+  for(let i=0;i<d.length;i+=4){ const n=(Math.random()-0.5)*9; d[i]+=n; d[i+1]+=n; d[i+2]+=n; }
+  fc.putImageData(bild,0,0);
+  // Dezentes Label in der weichen Titel-Schrift
+  fc.fillStyle='rgba(233,227,216,.82)'; fc.font='600 50px Fraunces, Georgia, serif';
+  fc.fillText('Erinnerung '+(nr+1), 64, H-80);
 }
 function ladePlatzhalter(nr){
   malePlatzhalter(szenen[nr % szenen.length], nr);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE, fotoCanvas);
+  gl.generateMipmap(gl.TEXTURE_2D);   // Mipmap-Kette fuer weiche, flimmerfreie Darstellung
 }
 function zeigeFoto(nr){ ladePlatzhalter(nr); }
 
@@ -428,7 +484,7 @@ function baueMesh(atmenZ){
 let proj, camDist=3, fitX=1, fitY=1, aspect=1;
 const FOV = 42*Math.PI/180;
 function passeGroesse(){
-  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const dpr = Math.min(window.devicePixelRatio||1, 3);   // bis 3x = schaerfer auf dem iPhone
   const w = Math.floor(window.innerWidth*dpr), h = Math.floor(window.innerHeight*dpr);
   glCanvas.width=w; glCanvas.height=h; ov.width=w; ov.height=h;
   gl.viewport(0,0,w,h);
@@ -605,7 +661,7 @@ function rahmen(t){
 /* ----------------------------- Overlay (2D) ------------------------------- */
 function zeichneOverlay(t){
   ox.clearRect(0,0,ov.width,ov.height);
-  const dpr = Math.min(window.devicePixelRatio||1,2);
+  const dpr = Math.min(window.devicePixelRatio||1,3);
   if(stapel>0){
     const n=Math.min(stapel,6);
     for(let s=0;s<n;s++){
@@ -689,6 +745,12 @@ document.getElementById('werteReset').addEventListener('click',()=>{
   GEFUEHL=Object.assign({},GEFUEHL_STANDARD);
   reglerListe.querySelectorAll('.regler').forEach((r,i)=>{ const k=reglerDef[i][0];
     r.querySelector('input').value=GEFUEHL[k]; r.querySelector('.wert').textContent=GEFUEHL[k]; });
+});
+// Titel-Schrift live waehlen (die gewaehlte wird spaeter nativ gebuendelt)
+document.getElementById('schriftwahl').addEventListener('click', ev=>{
+  const b=ev.target.closest('button'); if(!b) return;
+  document.documentElement.style.setProperty('--titel-font', '"'+b.dataset.font+'"');
+  document.querySelectorAll('#schriftwahl button').forEach(x=>x.classList.toggle('aktiv', x===b));
 });
 
 /* ----------------------------- Start -------------------------------------- */
