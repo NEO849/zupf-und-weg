@@ -8,7 +8,7 @@
   :root{
     --tintenpetrol:#0B2127; --nebelweiss:#E9E3D8; --jade:#6FC3A1; --kupfer:#C98A5B;
     --glanz-basis:#e4ddd1f7; --glanz-akzent:#e0a65a;   /* exakt wie f3-data-solutions.com */
-    --titel-font:"Fraunces";                            /* weiche, weiblichere Titel-Schrift (live waehlbar) */
+    --titel-font:"Quicksand";                           /* weiche Titel-Schrift (live waehlbar) */
   }
   /* Schriftart der Marke: Manrope (lokal gebündelt, wie font-display auf der f3-Seite) */
   @font-face{font-family:Manrope;font-weight:600;font-display:swap;src:url(fonts/manrope-latin-600-normal.woff2) format("woff2")}
@@ -33,7 +33,7 @@
   /* ---- Titel mit exaktem Spiegel-Reflex (glanz-text) der f3-Seite ---- */
   #kopf{ position:fixed; top:env(safe-area-inset-top,0); left:0; right:0; text-align:center;
     padding:16px 10px 0; pointer-events:none; z-index:5; }
-  #titel{ font-family:var(--titel-font),"Fraunces",Georgia,serif; font-weight:600; font-size:34px; letter-spacing:0;
+  #titel{ font-family:var(--titel-font),Quicksand,"Fraunces",sans-serif; font-weight:600; font-size:34px; letter-spacing:.2px;
     display:inline-block;
     background-image:linear-gradient(110deg,
       var(--glanz-basis) 0%, var(--glanz-basis) 38%,
@@ -161,9 +161,9 @@
   <div class="inhalt">
     <div class="feldlabel">Titel-Schrift</div>
     <div class="schriftwahl" id="schriftwahl">
-      <button data-font="Fraunces" class="aktiv">Fraunces</button>
+      <button data-font="Fraunces">Fraunces</button>
       <button data-font="Cormorant Garamond">Cormorant</button>
-      <button data-font="Quicksand">Quicksand</button>
+      <button data-font="Quicksand" class="aktiv">Quicksand</button>
     </div>
     <div class="feldlabel">Physik &amp; Gefühl</div>
     <div id="reglerListe"></div>
@@ -192,8 +192,8 @@ window.addEventListener('unhandledrejection', e => zeigeFehler('Promise: ' + (e.
 
 /* ----------------------------- Fuehlbare Werte ---------------------------- */
 const GEFUEHL_STANDARD = {
-  steifigkeit:      0.85,  // wie fest die Gummihaut ihre Form haelt (0..1)
-  daempfung:        0.12,  // wie schnell Schwingungen abklingen (0..1; hoeher = ruhiger)
+  steifigkeit:      0.90,  // wie fest die Gummihaut ihre Form haelt (0..1) — hoeher = schnappiger
+  daempfung:        0.10,  // wie schnell Schwingungen abklingen (0..1; hoeher = ruhiger)
   rueckstellkraft:  0.055, // wie stark das Foto zur Mitte zurueckzieht (Federn)
   rueckstellSteigend:1.8,  // Widerstand steigt mit Dehnung (Exponent)
   woelbung:         0.42,  // wie weit sich das Material unter dem Finger nach vorn woelbt
@@ -202,9 +202,9 @@ const GEFUEHL_STANDARD = {
   flinkSchwelle:    1.9,   // ab dieser Wisch-Geschwindigkeit sofort entscheiden
   atmen:            0.012, // Staerke des Ruhe-Atmens
   neigung:          4.0,   // max. Neigung in Grad (Parallax/Sensor)
-  loeschDauer:      460,   // ms "alles wird weich"
-  behaltDauer:      560,   // ms "alles wird fest"
-  substufen:        6      // Physik-Substeps pro Frame
+  loeschDauer:      360,   // ms "alles wird weich" (schnellerer Wisch)
+  behaltDauer:      440,   // ms "alles wird fest" (schnellerer Wisch)
+  substufen:        4      // Physik-Substeps pro Frame
 };
 let GEFUEHL = Object.assign({}, GEFUEHL_STANDARD);
 
@@ -430,7 +430,7 @@ function simSchritt(dtSub){
     qx[k]=px[k]; qy[k]=py[k]; qz[k]=pz[k];
     px[k]=nx; py[k]=ny; pz[k]=nz;
   }
-  for(let it=0; it<2; it++){
+  for(let it=0; it<3; it++){   // mehr Iterationen = Gummihaut zieht schneller nach (schnappiger Wisch)
     for(let p=0; p<paarF.length; p+=3){
       const a=paarF[p]|0, b=paarF[p+1]|0, rest=paarF[p+2];
       let dx=px[b]-px[a], dy=py[b]-py[a], dz=pz[b]-pz[a];
