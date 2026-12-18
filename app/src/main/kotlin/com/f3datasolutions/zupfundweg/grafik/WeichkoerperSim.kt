@@ -1,5 +1,6 @@
 package com.f3datasolutions.zupfundweg.grafik
 
+import com.f3datasolutions.zupfundweg.dienste.EffektEinstellungen
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
@@ -44,7 +45,7 @@ class WeichkoerperSim(val geo: GitterGeometrie) {
 
     /** Ein Substep der Simulation. */
     fun schritt() {
-        val d = 1f - GefuehlsWerte.DAEMPFUNG
+        val d = 1f - EffektEinstellungen.daempfung
         for (k in 0 until n) {
             val nx = px[k] + (px[k] - qx[k]) * d
             val ny = py[k] + (py[k] - qy[k]) * d
@@ -53,7 +54,7 @@ class WeichkoerperSim(val geo: GitterGeometrie) {
             px[k] = nx; py[k] = ny; pz[k] = nz
         }
 
-        val steif = GefuehlsWerte.STEIFIGKEIT
+        val steif = EffektEinstellungen.steifigkeit
         val na = geo.paarA; val nb = geo.paarB; val nr = geo.paarRuhe
         for (it in 0 until GefuehlsWerte.CONSTRAINT_ITER) {
             var p = 0
@@ -80,7 +81,7 @@ class WeichkoerperSim(val geo: GitterGeometrie) {
 
         if (greift && griffK >= 0) {
             px[griffK] = griffZielX; py[griffK] = griffZielY
-            val wr = GefuehlsWerte.WOELB_RADIUS; val w = GefuehlsWerte.WOELBUNG
+            val wr = GefuehlsWerte.WOELB_RADIUS; val w = EffektEinstellungen.woelbung
             for (k in 0 until n) {
                 val dx = geo.ruheX[k] - geo.ruheX[griffK]; val dy = geo.ruheY[k] - geo.ruheY[griffK]
                 val fall = exp(-(dx * dx + dy * dy) / (wr * wr))

@@ -6,6 +6,7 @@ import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.os.SystemClock
+import com.f3datasolutions.zupfundweg.dienste.EffektEinstellungen
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -22,6 +23,7 @@ interface WischHoerer {
     fun aufEntscheidung(loeschen: Boolean, behaltenGesamt: Int)
     fun aufVibration(ms: Long)
     fun aufFotoWechsel(fotoNr: Int)
+    fun aufRueckgaengig()
 }
 
 /**
@@ -248,6 +250,7 @@ class FotoRenderer(
         val versatz = if (letzte.loeschen) -0.9f else 0.9f
         for (k in 0 until sim.n) { sim.px[k] += versatz; sim.qx[k] = sim.px[k] }
         hoerer.aufVibration(10)
+        hoerer.aufRueckgaengig()
         hoerer.aufFotoWechsel(fotoNr)
     }
 
@@ -257,10 +260,10 @@ class FotoRenderer(
         verlauf.add(Eintrag(loeschen, fotoNr))
         animStart = SystemClock.uptimeMillis(); animRueck = false
         if (loeschen) {
-            animLoeschen = true; animBehalten = false; animDauer = GefuehlsWerte.LOESCH_DAUER_MS
+            animLoeschen = true; animBehalten = false; animDauer = EffektEinstellungen.loeschDauerMs
             hoerer.aufVibration(24)
         } else {
-            animBehalten = true; animLoeschen = false; animDauer = GefuehlsWerte.BEHALT_DAUER_MS
+            animBehalten = true; animLoeschen = false; animDauer = EffektEinstellungen.behaltDauerMs
             stapel++; hoerer.aufVibration(18)
         }
         hoerer.aufEntscheidung(loeschen, stapel)

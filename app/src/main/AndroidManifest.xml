@@ -3,6 +3,14 @@
 
     <!-- KEINE Internet-Berechtigung: die App funkt bewusst nie nach draussen. -->
 
+    <!-- Lesezugriff auf die Fotos. Ab Android 13 fein-granular (nur Bilder),
+         darunter der klassische Speicher-Lesezugriff. Schreiben/Loeschen laeuft
+         ausschliesslich ueber den System-Papierkorb (MediaStore-Trash, widerrufbar). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

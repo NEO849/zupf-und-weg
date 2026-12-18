@@ -1,13 +1,14 @@
 package com.f3datasolutions.zupfundweg.ansichten
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,10 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.f3datasolutions.zupfundweg.dienste.FotoGalerie
+import com.f3datasolutions.zupfundweg.dienste.Zeitraum
 import com.f3datasolutions.zupfundweg.grafik.FotoGlFlaeche
 import com.f3datasolutions.zupfundweg.grafik.GefuehlsWerte
 import kotlinx.coroutines.Job
@@ -50,23 +56,38 @@ private val Jadegruen = Color(0xFF6FC3A1)
 private val Kupfer = Color(0xFFC98A5B)
 
 /**
- * Prototyp-Bildschirm: die Gummi-Membran als Hintergrund (OpenGL ueber AndroidView, weil
- * Compose selbst kein OpenGL rendert), darueber der animierte Titel, der Entscheidungs-
- * Zaehler, die grossen Tasten und der Rueckgaengig-Knopf (nur nach Loeschen, 1,5 s sichtbar).
+ * Der Wisch-Bildschirm mit echten Galerie-Fotos: Gummi-Membran als Hintergrund, oben die
+ * Kopfzeile (zurueck, Zeitraum, Behalten-Zaehler, Loeschen-Chip), unten die grossen Tasten
+ * und der Rueckgaengig-Knopf. Geloescht wird nie direkt - vorgemerkte Fotos wandern auf
+ * Wunsch in den System-Papierkorb (widerrufbar).
  */
 @Composable
-fun WischBildschirm() {
+fun WischBildschirm(
+    zeitraum: Zeitraum,
+    fotos: List<FotoGalerie.Eintrag>,
+    onZurueck: () -> Unit,
+    onLoeschen: (List<Uri>, (Boolean) -> Unit) -> Unit
+) {
     val ctx = LocalContext.current
-    val flaeche = remember { FotoGlFlaeche(ctx) }
+    val resolver = ctx.contentResolver
+    val flaeche = remember(fotos) {
+        FotoGlFlaeche(ctx, fotos.size, fotos.map { it.uri }) { i ->
+            FotoGalerie.dekodiere(resolver, fotos[i].uri, 1080)
+        }
+    }
 
     var behalten by remember { mutableIntStateOf(0) }
+    var vorgemerkt by remember { mutableIntStateOf(0) }
+    var fertig by remember { mutableStateOf(fotos.isEmpty()) }
     var rueckSichtbar by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var versteckJob by remember { mutableStateOf<Job?>(null) }
 
-    DisposableEffect(Unit) {
-        flaeche.beiEntscheidung = { loeschen, anzahlBehalten ->
-            behalten = anzahlBehalten
+    val lebenszyklus = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lebenszyklus, flaeche) {
+        flaeche.beiStatus = { b, v, _ -> behalten = b; vorgemerkt = v }
+        flaeche.beiFertig = { fertig = true }
+        flaeche.beiEntscheidung = { loeschen ->
             if (loeschen) {
                 rueckSichtbar = true
                 versteckJob?.cancel()
@@ -76,11 +97,26 @@ fun WischBildschirm() {
                 }
             }
         }
-        flaeche.onResume()
+        val beobachter = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_RESUME -> flaeche.onResume()
+                Lifecycle.Event.ON_PAUSE -> flaeche.onPause()
+                else -> {}
+            }
+        }
+        lebenszyklus.addObserver(beobachter)
         onDispose {
+            lebenszyklus.removeObserver(beobachter)
             versteckJob?.cancel()
             flaeche.onPause()
+            flaeche.freigeben()
         }
+    }
+
+    fun loescheVorgemerkte() {
+        val uris = flaeche.vorgemerkteUris()
+        if (uris.isEmpty()) return
+        onLoeschen(uris) { ok -> if (ok) flaeche.leereVormerkung() }
     }
 
     Box(
@@ -90,21 +126,42 @@ fun WischBildschirm() {
     ) {
         AndroidView(factory = { flaeche }, modifier = Modifier.fillMaxSize())
 
-        // Titel oben mit Spiegel-Reflex
-        Column(
+        // Kopfzeile
+        Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 52.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 44.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TitelReflex()
-            Spacer(Modifier.height(6.dp))
             Text(
-                text = "Behalten: $behalten",
-                color = Nebelweiss.copy(alpha = 0.72f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
+                "\u2039 Menü",
+                color = Nebelweiss.copy(alpha = 0.9f),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onZurueck() }.padding(horizontal = 6.dp, vertical = 4.dp)
             )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(zeitraum.anzeige, color = Nebelweiss, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Behalten: $behalten", color = Nebelweiss.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            AnimatedVisibility(
+                visible = vorgemerkt > 0,
+                enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.85f, animationSpec = tween(220)),
+                exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.85f, animationSpec = tween(200))
+            ) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Kupfer.copy(alpha = 0.18f))
+                        .border(1.dp, Kupfer.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+                        .clickable { loescheVorgemerkte() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text("$vorgemerkt löschen", color = Kupfer, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
         // Rueckgaengig-Knopf (nur nach Loeschen, 1,5 s)
@@ -143,6 +200,15 @@ fun WischBildschirm() {
             GrosseTaste("Löschen", Kupfer, Modifier.weight(1f)) { flaeche.tasteLoeschen() }
             GrosseTaste("Behalten", Jadegruen, Modifier.weight(1f)) { flaeche.tasteBehalten() }
         }
+
+        // Fertig-Overlay
+        if (fertig) {
+            FertigOverlay(
+                vorgemerkt = vorgemerkt,
+                onLoeschen = { loescheVorgemerkte() },
+                onZurueck = onZurueck
+            )
+        }
     }
 }
 
@@ -158,5 +224,50 @@ private fun GrosseTaste(text: String, farbe: Color, modifier: Modifier = Modifie
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = farbe, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun FertigOverlay(vorgemerkt: Int, onLoeschen: () -> Unit, onZurueck: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Tintenpetrol.copy(alpha = 0.82f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
+            Text("Alle Fotos durch", color = Nebelweiss, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Schön aufgeräumt \u2764",
+                color = Jadegruen,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(28.dp))
+            if (vorgemerkt > 0) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Kupfer.copy(alpha = 0.18f))
+                        .border(1.2.dp, Kupfer.copy(alpha = 0.9f), RoundedCornerShape(14.dp))
+                        .clickable { onLoeschen() }
+                        .padding(horizontal = 24.dp, vertical = 13.dp)
+                ) {
+                    Text("$vorgemerkt Fotos in den Papierkorb", color = Kupfer, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Jadegruen.copy(alpha = 0.16f))
+                    .border(1.2.dp, Jadegruen.copy(alpha = 0.9f), RoundedCornerShape(14.dp))
+                    .clickable { onZurueck() }
+                    .padding(horizontal = 24.dp, vertical = 13.dp)
+            ) {
+                Text("Zurück zum Menü", color = Jadegruen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
