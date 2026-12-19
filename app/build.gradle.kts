@@ -22,7 +22,7 @@ android {
         minSdk = 30          // Android 11
         targetSdk = 34
         versionCode = 1
-        versionName = "0.1.0-prototyp"
+        versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -40,7 +40,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
+            // R8/Shrinker bewusst AUS: ohne Gerät/Emulator hier nicht gegentestbar.
+            // So ist die signierte Version verhaltensgleich zur geprueften Debug-Version.
+            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -1,62 +1,50 @@
-# Zupf & Weg — Installation auf deinem Handy
+# So installierst du „Zupf & Weg" 💚
 
-Diese Anleitung wird mit der **fertigen, signierten APK** vervollständigt
-(mit der genauen Datei und Bildschirmfotos der Schritte). Der Ablauf unten
-beschreibt bereits, was dich erwartet.
+Ein kleines Geschenk zum Aufräumen deiner Fotos. Die App bleibt **komplett auf deinem Handy** –
+sie geht nie ins Internet, und gelöschte Bilder landen zuerst im Papierkorb (nichts ist sofort weg).
 
-Die App kommt nicht aus dem Play Store, sondern als Datei zum direkten
-Installieren. Das ist normal und sicher — Android fragt dabei aus Vorsicht ein
-paar Mal nach. Hier steht, was du jeweils siehst und was du antippst.
+---
 
-## Was du brauchst
+## Schritt 0 – falls die Test-Version noch drauf ist: erst löschen
+Hattest du vorher schon eine „Zupf & Weg"-Testversion installiert, lösche sie bitte zuerst:
+App-Symbol **lange gedrückt halten → Deinstallieren**.
 
-- Dein Android-Handy (Android 11 oder neuer)
-- Die Datei `ZupfUndWeg.apk` [wird mit der fertigen App bereitgestellt]
+*(Warum? Die fertige Version hat einen eigenen „Stempel". Android installiert eine neue Version
+nicht über eine anders gestempelte – sonst kommt die Meldung „App nicht installiert".)*
 
-## Schritt für Schritt
+## Schritt 1 – die Datei öffnen
+Öffne die Datei **ZupfUndWeg.apk**, die du per WhatsApp (oder E-Mail) bekommen hast:
+in WhatsApp antippen → **Herunterladen** → danach antippen.
+(Oder später in **Eigene Dateien → Download**.)
 
-1. **Datei öffnen.** Tippe auf die Datei `ZupfUndWeg.apk` (z. B. im Ordner
-   „Downloads").
-   - *Du siehst:* eine Nachfrage, ob diese Quelle Apps installieren darf.
-   - *Du tippst:* „Einstellungen" und dann den Schalter **„Aus dieser Quelle
-     erlauben"** an. Danach mit „Zurück" wieder zur Installation.
+## Schritt 2 – Installation erlauben
+Android fragt vielleicht: *„Aus dieser Quelle installieren?"*
+→ auf **Einstellungen** tippen → **„Von dieser Quelle zulassen"** einschalten → zurück → **Installieren**.
 
-2. **Installieren.**
-   - *Du siehst:* „Möchtest du diese App installieren?"
-   - *Du tippst:* **Installieren**.
+## Schritt 3 – öffnen
+Nach der Installation auf **Öffnen** tippen.
 
-3. **Play Protect.** Weil die App neu und nicht aus dem Store ist, meldet sich
-   eventuell „Google Play Protect".
-   - *Du siehst:* einen Hinweis, dass die App unbekannt ist.
-   - *Du tippst:* **„Trotzdem installieren"** (oder „Details" und dann
-     fortfahren). Die App ist von mir für dich gebaut.
+## Schritt 4 – Fotos freigeben
+Beim ersten Start fragt die App nach deinen Fotos → **Zulassen**.
+Ohne das kann sie deine Bilder nicht zeigen. (Sie bleibt trotzdem offline.)
 
-4. **Nur bei Samsung — „Auto Blocker".** Neuere Samsung-Handys haben zusätzlich
-   „Auto Blocker", der das Installieren von Dateien ganz verhindert.
-   - Falls die Installation blockiert wird: Einstellungen → „Sicherheit und
-     Datenschutz" → **„Auto Blocker"** kurz ausschalten, App installieren,
-     danach gern wieder einschalten.
+---
 
-5. **Öffnen und loslegen.** Beim ersten Start erklärt dir die App in einem Satz,
-   dass sie deine Fotos zum Aufräumen sehen möchte, und fragt nach der
-   Foto-Freigabe.
-   - *Du tippst:* **Erlauben** (bei neueren Handys „Alle zulassen"). Danach kann
-     es sofort losgehen.
+## So benutzt du sie
+1. Im Menü einen **Zeitraum** wählen (z. B. „Dieser Monat").
+2. Dann pro Foto:
+   - **Nach links wischen** oder **„Löschen"** → Foto zum Löschen **vormerken**.
+   - **Nach rechts wischen** oder **„Behalten"** → behalten.
+   - **„Rückgängig"** (erscheint kurz) → die letzte Aktion zurücknehmen.
+3. Oben **„… löschen"** antippen → die vorgemerkten Fotos wandern in den **Papierkorb**.
 
-## Gut zu wissen
+## Ist das sicher? Ja.
+Gelöschte Fotos liegen im **System-Papierkorb deiner Galerie** und lassen sich **30 Tage lang
+wiederherstellen**. Es wird nie etwas sofort und endgültig gelöscht.
 
-- **Deine Fotos sind sicher.** Wischen merkt nur vor. Erst wenn du am Ende in der
-  Übersicht auf Aufräumen gehst, fragt Android selbst noch einmal nach — und die
-  Fotos wandern dann in den **Papierkorb**, nicht sofort ins endgültige Nichts.
-  Du kannst alles vorher mit **Rückgängig** zurückholen.
-- **Kein Internet nötig.** Die App braucht keine Verbindung und sendet nichts.
-- **Probleme?** Halte auf dem Startbild den Titel „Zupf & Weg" etwa 3 Sekunden
-  gedrückt — dann öffnet sich eine kleine Diagnose-Seite mit dem Knopf
-  „Protokoll teilen". Damit kannst du mir schicken, was schieflief (es werden
-  keine Bilder und keine Dateinamen gespeichert, nur technische Hinweise).
+---
 
-## Updates
-
-Spätere Versionen installierst du genauso, einfach über die alte drüber. Dafür
-muss die neue Datei mit demselben Schlüssel signiert sein — darum bewahre ich
-den Signaturschlüssel sicher auf.
+## Wenn etwas klemmt
+- **„App nicht installiert"** → die alte Testversion ist noch drauf → siehe Schritt 0 (erst löschen).
+- **Der Knopf „Fotos freigeben" reagiert nicht** → du hast den Zugriff vorher abgelehnt.
+  Der Knopf öffnet dann die Einstellungen – dort **„Fotos und Medien"** erlauben, zurückgehen, fertig.
