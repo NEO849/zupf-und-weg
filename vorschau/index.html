@@ -3,38 +3,32 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<title>Zupf &amp; Weg — Gefühl-Vorschau</title>
+<title>Zupf &amp; Weg — UI-Vorschau (v5)</title>
 <style>
   :root{
-    --tintenpetrol:#0B2127; --nebelweiss:#E9E3D8; --jade:#6FC3A1; --kupfer:#C98A5B;
-    --glanz-basis:#e4ddd1f7; --glanz-akzent:#e0a65a;   /* exakt wie f3-data-solutions.com */
-    --titel-font:"Quicksand";                           /* weiche Titel-Schrift (live waehlbar) */
+    --tintenpetrol:#0B2127; --petrol2:#0C2228; --petrol3:#143741;
+    --nebelweiss:#E9E3D8; --jade:#6FC3A1; --kupfer:#C98A5B;
+    --glanz-basis:#e4ddd1f7; --glanz-akzent:#e0a65a;
   }
-  /* Schriftart der Marke: Manrope (lokal gebündelt, wie font-display auf der f3-Seite) */
   @font-face{font-family:Manrope;font-weight:600;font-display:swap;src:url(fonts/manrope-latin-600-normal.woff2) format("woff2")}
   @font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url(fonts/manrope-latin-700-normal.woff2) format("woff2")}
   @font-face{font-family:Manrope;font-weight:800;font-display:swap;src:url(fonts/manrope-latin-800-normal.woff2) format("woff2")}
-  /* Weiche Titel-Schriften (alle OFL, lokal gebuendelt) */
-  @font-face{font-family:Fraunces;font-weight:500;font-display:swap;src:url(fonts/fraunces-500.woff2) format("woff2")}
-  @font-face{font-family:Fraunces;font-weight:600;font-display:swap;src:url(fonts/fraunces-600.woff2) format("woff2")}
-  @font-face{font-family:"Cormorant Garamond";font-weight:600;font-display:swap;src:url(fonts/cormorant-600.woff2) format("woff2")}
   @font-face{font-family:Quicksand;font-weight:600;font-display:swap;src:url(fonts/quicksand-600.woff2) format("woff2")}
 
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ margin:0; height:100%; background:var(--tintenpetrol); color:var(--nebelweiss);
     font-family:Manrope,Inter,system-ui,sans-serif; overflow:hidden; }
-  #buehne{ position:fixed; inset:0; }
-  /* Tiefen-Vignette: dunkelt die Raender ab -> mehr Raumgefuehl */
-  #buehne::after{ content:""; position:fixed; inset:0; pointer-events:none;
-    background:radial-gradient(130% 100% at 50% 42%, transparent 55%, rgba(0,0,0,.45) 100%); }
+
+  /* ---- GL-Fläche (wird je Screen neu positioniert) ---- */
+  #glwrap{ position:fixed; inset:0; z-index:1; }
   canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
   #overlay{ pointer-events:none; }
+  /* Tiefen-Vignette nur im Wisch-Screen */
+  body[data-screen="wisch"] #glwrap::after{ content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(130% 100% at 50% 42%, transparent 55%, rgba(0,0,0,.45) 100%); }
 
-  /* ---- Titel mit exaktem Spiegel-Reflex (glanz-text) der f3-Seite ---- */
-  #kopf{ position:fixed; top:env(safe-area-inset-top,0); left:0; right:0; text-align:center;
-    padding:16px 10px 0; pointer-events:none; z-index:5; }
-  #titel{ font-family:var(--titel-font),Quicksand,"Fraunces",sans-serif; font-weight:600; font-size:34px; letter-spacing:.2px;
-    display:inline-block;
+  /* ---- Titel mit Spiegel-Reflex ---- */
+  .titel{ font-family:Quicksand,sans-serif; font-weight:600; letter-spacing:.2px; display:inline-block;
     background-image:linear-gradient(110deg,
       var(--glanz-basis) 0%, var(--glanz-basis) 38%,
       var(--glanz-akzent) 46%, #fff 50%, var(--glanz-akzent) 54%,
@@ -43,719 +37,577 @@
     -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#0000;
     animation:glanz-sweep 5.5s cubic-bezier(.4,0,.2,1) infinite; }
   @keyframes glanz-sweep{ 0%{background-position:120% 0} 55%,100%{background-position:-20% 0} }
-  #untertitel{ font-size:12px; opacity:.55; margin-top:4px; font-weight:600; }
 
-  /* ---- 3D-Material-Basis: bevelter, physischer Look, bewusst wenig runde Ecken ---- */
+  .screen{ position:fixed; inset:0; z-index:3; display:none; }
+  body[data-screen="menu"]   #menu{ display:block; }
+  body[data-screen="wisch"]  #wisch{ display:block; }
+  body[data-screen="effekte"] #effekte{ display:block; }
+  /* GL nur in Wisch/Effekte sichtbar */
+  body[data-screen="menu"] #glwrap{ display:none; }
+  /* Effekte: GL-Fläche deterministisch deckungsgleich mit #effRahmen (gleiche Werte) + über dem Hintergrund */
+  body[data-screen="effekte"] #glwrap{ inset:auto; left:22px; right:22px; width:auto;
+    top:calc(env(safe-area-inset-top,0) + 104px); height:300px; z-index:4; border-radius:18px; overflow:hidden; }
+
+  /* ================= MENÜ ================= */
+  #menu{ background:var(--tintenpetrol); overflow-y:auto; }
+  #menu .aurora{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  #menu .aurora::before, #menu .aurora::after{ content:""; position:absolute; width:140%; height:140%; border-radius:50%; filter:blur(8px); }
+  #menu .aurora::before{ left:-20%; top:-25%;
+    background:radial-gradient(45% 45% at 50% 50%, rgba(111,195,161,.16), transparent 70%);
+    animation:drift1 14s ease-in-out infinite alternate; }
+  #menu .aurora::after{ right:-30%; top:15%;
+    background:radial-gradient(45% 45% at 50% 50%, rgba(201,138,91,.13), transparent 70%);
+    animation:drift2 18s ease-in-out infinite alternate; }
+  @keyframes drift1{ from{transform:translate(0,0)} to{transform:translate(12%,8%)} }
+  @keyframes drift2{ from{transform:translate(0,0)} to{transform:translate(-14%,10%)} }
+  #menu .inner{ position:relative; z-index:1; max-width:520px; margin:0 auto; padding:66px 22px 44px; text-align:center; }
+  #menu .titel{ font-size:40px; }
+  #menu .sub{ color:rgba(233,227,216,.7); font-size:14px; margin-top:10px; }
+  .karte{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin-top:14px; padding:18px 18px; border-radius:16px; cursor:pointer; text-align:left;
+    background:linear-gradient(180deg, rgba(233,227,216,.07), rgba(0,0,0,.14));
+    border:1px solid rgba(233,227,216,.12);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 10px 26px rgba(0,0,0,.4);
+    transition:transform .12s cubic-bezier(.2,.8,.2,1); }
+  .karte:active{ transform:scale(.985) translateY(1px); }
+  .karte .links{ display:flex; align-items:center; gap:13px; }
+  .karte .punkt{ width:11px; height:46px; border-radius:6px; }
+  .karte.jade .punkt{ background:linear-gradient(180deg,var(--jade),rgba(111,195,161,.4)); }
+  .karte.kupfer .punkt{ background:linear-gradient(180deg,var(--kupfer),rgba(201,138,91,.4)); }
+  .karte .name{ font-size:17px; font-weight:700; }
+  .karte .zahl{ font-size:12px; opacity:.6; margin-top:2px; }
+  .karte .pfeil{ opacity:.45; font-size:20px; }
+  #effekteKnopf{ width:100%; height:54px; margin-top:26px; border-radius:16px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px; color:var(--kupfer); font-size:15px; font-weight:700;
+    background:linear-gradient(90deg, rgba(201,138,91,.20), rgba(201,138,91,.08));
+    border:1px solid rgba(201,138,91,.7); }
+  #ladeKnopf{ width:100%; height:50px; margin-top:12px; border-radius:14px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px; color:var(--jade); font-size:14px; font-weight:700;
+    background:linear-gradient(180deg, rgba(111,195,161,.14), rgba(0,0,0,.12));
+    border:1px solid rgba(111,195,161,.5); }
+  #ladeHinweis{ font-size:11px; opacity:.5; margin-top:10px; }
+
+  /* 3D-Tasten-Basis */
   .m3d{ position:relative; border-radius:9px; border:1px solid rgba(233,227,216,.14);
     background:linear-gradient(180deg, rgba(233,227,216,.12), rgba(233,227,216,.025) 55%, rgba(0,0,0,.08));
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,.22),
-      inset 0 -2px 3px rgba(0,0,0,.4),
-      0 7px 16px rgba(0,0,0,.5),
-      0 2px 5px rgba(0,0,0,.45);
-    transition:transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s; }
-  .m3d:active{ transform:translateY(2px) scale(.985);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 2px rgba(0,0,0,.35), 0 3px 8px rgba(0,0,0,.5); }
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 3px rgba(0,0,0,.4), 0 7px 16px rgba(0,0,0,.5);
+    transition:transform .12s, box-shadow .12s; cursor:pointer; }
+  .m3d:active{ transform:translateY(2px) scale(.985); }
 
-  /* ---- Untere grosse Tasten ---- */
+  /* ================= WISCH ================= */
+  /* Die Wisch-Ebene liegt über der Gummihaut -> MUSS für Berührungen durchlässig sein,
+     sonst erreicht kein Ziehen die Membran. Nur die echten Bedienelemente fangen Taps. */
+  #wisch{ pointer-events:none; }
+  #wisch .zurueck, #chip, .taste, #rueck, #fertig{ pointer-events:auto; }
+  #wischKopf{ position:fixed; top:env(safe-area-inset-top,0); left:0; right:0; z-index:4;
+    display:flex; align-items:center; gap:10px; padding:44px 16px 0; pointer-events:none; }
+  #wischKopf .zurueck, #effKopf .zurueck{ pointer-events:auto; cursor:pointer; font-size:16px; font-weight:600;
+    color:rgba(233,227,216,.9); padding:6px 8px; border-radius:10px; }
+  #wischKopf .mitte{ flex:1; }
+  #wischKopf .zr{ font-family:Quicksand,sans-serif; font-size:17px; font-weight:600; letter-spacing:.2px; }
+  #wischKopf .beh{ font-size:12px; opacity:.55; margin-top:2px; letter-spacing:.3px; }
+  #chip{ pointer-events:auto; cursor:pointer; display:none; align-items:center; padding:9px 14px; border-radius:14px;
+    color:var(--kupfer); font-size:13px; font-weight:800; letter-spacing:.2px;
+    background:rgba(201,138,91,.20); border:1px solid rgba(201,138,91,.85);
+    box-shadow:0 4px 12px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.08); }
+  #chip.an{ display:flex; }
+
   #leiste{ position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0) + 16px);
-    display:flex; align-items:center; justify-content:center; gap:14px; z-index:5; padding:0 16px; }
-  .taste{ flex:1; max-width:168px; height:58px; color:var(--nebelweiss); font-size:15px; font-weight:700;
-    letter-spacing:.2px; display:flex; align-items:center; justify-content:center; gap:9px; user-select:none; }
-  #tasteLoeschen{ border-color:rgba(201,138,91,.5);
-    background:linear-gradient(180deg, rgba(201,138,91,.22), rgba(201,138,91,.05) 55%, rgba(0,0,0,.1)); }
-  #tasteBehalten{ border-color:rgba(111,195,161,.5);
-    background:linear-gradient(180deg, rgba(111,195,161,.22), rgba(111,195,161,.05) 55%, rgba(0,0,0,.1)); }
+    display:flex; align-items:center; justify-content:center; gap:14px; z-index:4; padding:0 16px; }
+  .taste{ flex:1; max-width:176px; height:62px; color:var(--nebelweiss);
+    font-family:Manrope,sans-serif; font-size:16.5px; font-weight:800; letter-spacing:.4px;
+    display:flex; align-items:center; justify-content:center; gap:8px; user-select:none; cursor:pointer;
+    border-radius:18px; border:1.5px solid transparent;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 10px 24px rgba(0,0,0,.40);
+    transition: transform .14s cubic-bezier(.2,1,.3,1), box-shadow .2s, border-color .2s; }
+  .taste:active{ transform:translateY(2px) scale(.97);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 4px 10px rgba(0,0,0,.4); }
+  #tasteLoeschen{ border-color:rgba(201,138,91,.65);
+    background:linear-gradient(180deg, rgba(201,138,91,.30), rgba(201,138,91,.08) 60%, rgba(11,33,39,.22)); }
+  #tasteBehalten{ border-color:rgba(111,195,161,.65);
+    background:linear-gradient(180deg, rgba(111,195,161,.30), rgba(111,195,161,.08) 60%, rgba(11,33,39,.22)); }
 
-  /* ---- Rueckgaengig: NUR nach Loeschen, 2s, kupfer-pastell, kleiner, 5px hoeher/links ---- */
   #rueck{ position:fixed; right:21px; bottom:calc(env(safe-area-inset-bottom,0) + 87px);
     height:46px; min-width:46px; padding:0 15px; color:var(--nebelweiss); font-size:13px; font-weight:700;
-    display:none; align-items:center; justify-content:center; gap:7px; z-index:6; user-select:none;
+    display:none; align-items:center; justify-content:center; gap:7px; z-index:5; user-select:none; cursor:pointer;
     border-radius:9px; border:1px solid var(--kupfer);
     background:linear-gradient(180deg, rgba(201,138,91,.20), rgba(201,138,91,.06));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 2px rgba(0,0,0,.3), 0 6px 14px rgba(0,0,0,.45); }
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 6px 14px rgba(0,0,0,.45); }
   #rueck.rein{ display:flex; animation:rueckRein .42s cubic-bezier(.2,1.1,.3,1) both; }
   #rueck.raus{ display:flex; animation:rueckRaus .32s cubic-bezier(.4,0,.5,1) both; }
-  #rueck:active{ transform:scale(.93); }
-  @keyframes rueckRein{
-    0%{opacity:0; transform:translate(10px,16px) scale(.65) rotate(-8deg)}
-    55%{opacity:1; transform:translate(0,-3px) scale(1.08) rotate(2deg)}
-    100%{opacity:1; transform:translate(0,0) scale(1) rotate(0)} }
-  @keyframes rueckRaus{ 0%{opacity:1; transform:scale(1)} 100%{opacity:0; transform:translate(6px,12px) scale(.78)} }
+  @keyframes rueckRein{ 0%{opacity:0; transform:translate(10px,16px) scale(.65) rotate(-8deg)} 55%{opacity:1; transform:translate(0,-3px) scale(1.08)} 100%{opacity:1; transform:none} }
+  @keyframes rueckRaus{ 0%{opacity:1} 100%{opacity:0; transform:translate(6px,12px) scale(.78)} }
 
-  #status{ position:fixed; top:calc(env(safe-area-inset-top,0) + 58px); left:0; right:0; text-align:center;
-    font-size:12px; opacity:.6; z-index:5; pointer-events:none; font-weight:600; }
+  /* Fertig-Overlay */
+  #fertig{ position:fixed; inset:0; z-index:6; display:none; align-items:center; justify-content:center;
+    background:rgba(11,33,39,.82); text-align:center; }
+  #fertig.an{ display:flex; }
+  #fertig .box{ padding:32px; }
+  #fertig h2{ font-size:24px; font-weight:600; margin:0; }
+  #fertig .ok{ color:var(--jade); font-size:15px; font-weight:600; margin-top:8px; }
+  #fertig .btn{ margin-top:16px; padding:13px 24px; border-radius:14px; cursor:pointer; font-size:15px; font-weight:700; }
+  #fertig .papier{ color:var(--kupfer); background:rgba(201,138,91,.18); border:1px solid rgba(201,138,91,.9); }
+  #fertig .zumenue{ color:var(--jade); background:rgba(111,195,161,.16); border:1px solid rgba(111,195,161,.9); }
+
+  /* ================= EFFEKTE ================= */
+  #effekte{ background:var(--tintenpetrol); }
+  #effKopf{ position:fixed; top:env(safe-area-inset-top,0); left:0; right:0; z-index:5;
+    display:flex; align-items:center; padding:44px 22px 0; }
+  #effKopf .mitte{ flex:1; text-align:center; font-size:18px; font-weight:600; }
+  #effKopf .reset{ cursor:pointer; color:var(--kupfer); font-size:13px; font-weight:600; padding:6px 8px; }
+  /* Transparentes Fenster: dahinter die GL-Membran (per JS positioniert) */
+  #effRahmen{ position:fixed; left:22px; right:22px; top:calc(env(safe-area-inset-top,0) + 104px); height:300px; z-index:5;
+    border-radius:18px; border:1px solid rgba(111,195,161,.35); pointer-events:none; }
+  #effHint{ position:fixed; left:22px; right:22px; top:calc(env(safe-area-inset-top,0) + 412px); z-index:5;
+    color:rgba(233,227,216,.55); font-size:12px; }
+  #regler{ position:fixed; left:22px; right:22px; top:calc(env(safe-area-inset-top,0) + 444px); z-index:5; }
+  .reglerZeile{ margin:0 0 18px; }
+  .reglerKopf{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px; }
+  .reglerKopf .nm{ font-size:15px; font-weight:600; }
+  .reglerKopf .pz{ color:var(--jade); font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+  input[type=range]{ width:100%; -webkit-appearance:none; appearance:none; height:5px; border-radius:5px;
+    background:rgba(233,227,216,.18); outline:none; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:22px; height:22px; border-radius:50%;
+    background:var(--jade); border:2px solid #0b2127; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+  input[type=range]::-moz-range-thumb{ width:22px; height:22px; border-radius:50%; background:var(--jade); border:2px solid #0b2127; }
 
   #fehler{ position:fixed; inset:0; background:rgba(11,33,39,.96); color:#ffd7c2; z-index:99; display:none;
     padding:24px; font:13px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow:auto; }
-
-  /* ---- Werte-Knopf (3D) ---- */
-  #werteKnopf{ position:fixed; left:16px; bottom:calc(env(safe-area-inset-bottom,0) + 87px);
-    height:46px; padding:0 16px; color:var(--nebelweiss); font-size:13px; font-weight:700; z-index:6;
-    user-select:none; display:flex; align-items:center; gap:7px; }
-
-  /* ---- Werte-Panel: edles Control-Deck ---- */
-  #werte{ position:fixed; left:12px; right:12px; bottom:142px; z-index:8; display:none; max-height:56vh; overflow:auto;
-    border-radius:14px; padding:0;
-    background:linear-gradient(180deg, rgba(14,38,45,.97), rgba(9,26,31,.985));
-    border:1px solid rgba(233,227,216,.16);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 18px 50px rgba(0,0,0,.6); }
-  #werte.zeigen{ display:block; animation:panelRein .34s cubic-bezier(.2,.9,.25,1) both; }
-  @keyframes panelRein{ 0%{opacity:0; transform:translateY(24px) scale(.98)} 100%{opacity:1; transform:translateY(0) scale(1)} }
-  #werte .kopf{ position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:13px 16px; border-bottom:1px solid rgba(233,227,216,.12);
-    background:linear-gradient(180deg, rgba(201,138,91,.14), rgba(201,138,91,0));
-    font-size:13px; font-weight:800; letter-spacing:.3px; }
-  #werte .kopf .schliessen{ font-size:20px; line-height:1; opacity:.7; padding:0 6px; }
-  #werte .inhalt{ padding:12px 14px 14px; }
-  .regler{ display:flex; align-items:center; gap:12px; margin:0 0 10px; padding:9px 11px; border-radius:8px;
-    background:linear-gradient(180deg, rgba(233,227,216,.045), rgba(0,0,0,.12));
-    border:1px solid rgba(233,227,216,.10); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
-  .regler label{ flex:0 0 40%; font-size:12px; font-weight:600; opacity:.82; }
-  .regler input[type=range]{ flex:1; -webkit-appearance:none; appearance:none; height:5px; border-radius:5px;
-    background:linear-gradient(90deg, var(--kupfer), var(--jade)); outline:none; }
-  .regler input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:20px; height:20px; border-radius:7px;
-    background:linear-gradient(180deg,#f3ede2,#cbc2b2); border:1px solid rgba(0,0,0,.3);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 5px rgba(0,0,0,.5); }
-  .regler input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:7px;
-    background:#e9e3d8; border:1px solid rgba(0,0,0,.3); }
-  .regler .wert{ flex:0 0 58px; text-align:center; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums;
-    padding:5px 0; border-radius:7px; background:rgba(0,0,0,.28); border:1px solid rgba(233,227,216,.14);
-    box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
-  #werteReset{ width:100%; height:40px; margin-top:4px; color:var(--nebelweiss); font-size:13px; font-weight:700; }
-  .feldlabel{ font-size:11px; opacity:.6; margin:0 0 6px; font-weight:600; letter-spacing:.3px; text-transform:uppercase; }
-  .schriftwahl{ display:flex; gap:8px; margin:0 0 14px; }
-  .schriftwahl button{ flex:1; height:42px; border-radius:8px; color:var(--nebelweiss); font-size:14px;
-    border:1px solid rgba(233,227,216,.14);
-    background:linear-gradient(180deg, rgba(233,227,216,.07), rgba(0,0,0,.12));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
-  .schriftwahl button.aktiv{ border-color:var(--kupfer);
-    background:linear-gradient(180deg, rgba(201,138,91,.24), rgba(201,138,91,.05)); }
-  .schriftwahl button[data-font="Fraunces"]{ font-family:Fraunces,serif; }
-  .schriftwahl button[data-font="Cormorant Garamond"]{ font-family:"Cormorant Garamond",serif; font-size:17px; }
-  .schriftwahl button[data-font="Quicksand"]{ font-family:Quicksand,sans-serif; }
 </style>
 </head>
-<body>
-<div id="buehne">
+<body data-screen="menu">
+
+<div id="glwrap">
   <canvas id="gl"></canvas>
   <canvas id="overlay"></canvas>
 </div>
 
-<div id="kopf">
-  <div id="titel">Zupf &amp; Weg</div>
-  <div id="untertitel">Gefühl-Vorschau · links wischen = löschen · rechts = behalten</div>
-</div>
-<div id="status">Lade …</div>
-
-<button id="rueck" aria-label="Letzte Entscheidung rückgängig machen">↶ Rückgängig</button>
-
-<div id="leiste">
-  <div class="taste m3d" id="tasteLoeschen">✕ Löschen</div>
-  <div class="taste m3d" id="tasteBehalten">✓ Behalten</div>
-</div>
-
-<button class="m3d" id="werteKnopf">Werte</button>
-<div id="werte">
-  <div class="kopf"><span>Effekte abstimmen</span><span class="schliessen" id="werteZu">×</span></div>
-  <div class="inhalt">
-    <div class="feldlabel">Titel-Schrift</div>
-    <div class="schriftwahl" id="schriftwahl">
-      <button data-font="Fraunces">Fraunces</button>
-      <button data-font="Cormorant Garamond">Cormorant</button>
-      <button data-font="Quicksand" class="aktiv">Quicksand</button>
-    </div>
-    <div class="feldlabel">Physik &amp; Gefühl</div>
-    <div id="reglerListe"></div>
-    <button class="m3d" id="werteReset">Zurücksetzen</button>
+<!-- ===== MENÜ ===== -->
+<div id="menu" class="screen">
+  <div class="aurora"></div>
+  <div class="inner">
+    <div class="titel">Zupf &amp; Weg</div>
+    <div class="sub">Wähle, wo du aufräumen möchtest</div>
+    <div id="karten"></div>
+    <div id="effekteKnopf">✨ Effekte einstellen</div>
+    <div id="ladeKnopf">＋ Eigene Fotos laden</div>
+    <div id="ladeHinweis">Vorschau der finalen Oberfläche · lade ein paar Fotos, um die Gummihaut an echten Bildern zu sehen</div>
   </div>
 </div>
 
+<!-- ===== WISCH ===== -->
+<div id="wisch" class="screen">
+  <div id="wischKopf">
+    <span class="zurueck" data-ziel="menu">‹ Menü</span>
+    <div class="mitte">
+      <div class="zr" id="wischZr">Alle Fotos</div>
+      <div class="beh">Behalten: <span id="behZahl">0</span></div>
+    </div>
+    <div id="chip"><span id="chipZahl">0</span>&nbsp;zum Löschen</div>
+  </div>
+  <button id="rueck">↶ Zurück</button>
+  <div id="leiste">
+    <div class="taste m3d" id="tasteLoeschen">Löschen</div>
+    <div class="taste m3d" id="tasteBehalten">Behalten</div>
+  </div>
+  <div id="fertig">
+    <div class="box">
+      <h2>Alle Fotos durch</h2>
+      <div class="ok">Schön aufgeräumt ❤</div>
+      <div class="btn papier" id="fertigPapier" style="display:none"></div>
+      <div class="btn zumenue" data-ziel="menu">Zurück zum Menü</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== EFFEKTE ===== -->
+<div id="effekte" class="screen">
+  <div id="effKopf">
+    <span class="zurueck" data-ziel="menu">‹ Zurück</span>
+    <div class="mitte">Effekte</div>
+    <span class="reset" id="effReset">Zurücksetzen</span>
+  </div>
+  <div id="effRahmen"></div>
+  <div id="effHint">Zieh am Foto, um die Wirkung zu spüren</div>
+  <div id="regler"></div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple style="display:none" />
 <div id="fehler"></div>
 
 <script>
 "use strict";
 /* ============================================================================
-   Zupf & Weg — Gefühl-Vorschau (WebGL2 + XPBD-Weichkörper)
-   Dieselbe Physik-Idee (fester Zeitschritt, Positions-Constraints) wandert spaeter
-   nach Kotlin. Alle fuehlbaren Zahlen stehen in GEFUEHL und sind live regelbar.
+   Zupf & Weg — originalgetreue Web-Vorschau der FINALEN UI (kein nativer APK-Lauf).
+   Shader + XPBD-Physik + Gefühl-Konstanten sind 1:1 aus dem App-Code portiert
+   (GefuehlsWerte.kt / FotoRenderer.kt / WeichkoerperSim.kt / EffektEinstellungen.kt).
+   Zweck: Screenshots/Video der Effekte + eigene Fotos als Deck durchwischen.
    ========================================================================== */
-
-/* Fehler sichtbar machen – wichtig, weil der Entwickler das Rendering nicht sieht. */
 function zeigeFehler(txt){
-  const el = document.getElementById('fehler');
-  el.style.display = 'block';
-  el.textContent = 'Es ist ein Fehler aufgetreten (bitte Michael diesen Text schicken):\n\n' + txt;
+  const el=document.getElementById('fehler'); el.style.display='block';
+  el.textContent='Fehler (bitte an Michael schicken):\n\n'+txt;
 }
-window.addEventListener('error', e => zeigeFehler((e.error && e.error.stack) || e.message));
-window.addEventListener('unhandledrejection', e => zeigeFehler('Promise: ' + (e.reason && (e.reason.stack||e.reason))));
+window.addEventListener('error', e=> zeigeFehler((e.error&&e.error.stack)||e.message));
+window.addEventListener('unhandledrejection', e=> zeigeFehler('Promise: '+(e.reason&&(e.reason.stack||e.reason))));
 
-/* ----------------------------- Fuehlbare Werte ---------------------------- */
-const GEFUEHL_STANDARD = {
-  steifigkeit:      0.90,  // wie fest die Gummihaut ihre Form haelt (0..1) — hoeher = schnappiger
-  daempfung:        0.10,  // wie schnell Schwingungen abklingen (0..1; hoeher = ruhiger)
-  rueckstellkraft:  0.055, // wie stark das Foto zur Mitte zurueckzieht (Federn)
-  rueckstellSteigend:1.8,  // Widerstand steigt mit Dehnung (Exponent)
-  woelbung:         0.42,  // wie weit sich das Material unter dem Finger nach vorn woelbt
-  woelbRadius:      0.38,  // Reichweite der Woelbung
-  schwelle:         0.30,  // Anteil der Breite, ab dem die Entscheidung einrastet
-  flinkSchwelle:    1.9,   // ab dieser Wisch-Geschwindigkeit sofort entscheiden
-  atmen:            0.012, // Staerke des Ruhe-Atmens
-  neigung:          4.0,   // max. Neigung in Grad (Parallax/Sensor)
-  loeschDauer:      360,   // ms "alles wird weich" (schnellerer Wisch)
-  behaltDauer:      440,   // ms "alles wird fest" (schnellerer Wisch)
-  substufen:        4      // Physik-Substeps pro Frame
+/* ---- Gefühl-Konstanten (fix, = GefuehlsWerte.kt) ---- */
+const FIX = {
+  rueckstellkraft:0.055, rueckstellSteigend:1.8, woelbRadius:0.38,
+  schwelle:0.30, flinkSchwelle:1.9, atmen:0.012, neigung:4.0, substufen:4
 };
-let GEFUEHL = Object.assign({}, GEFUEHL_STANDARD);
-
-/* ----------------------------- WebGL-Setup -------------------------------- */
-const glCanvas = document.getElementById('gl');
-const gl = glCanvas.getContext('webgl2', {antialias:true, premultipliedAlpha:false});
-if(!gl){ zeigeFehler('Dein Browser unterstützt kein WebGL2. Bitte einen aktuellen Browser nutzen.'); throw new Error('no webgl2'); }
-const ov = document.getElementById('overlay');
-const ox = ov.getContext('2d');
-
-function kompiliere(typ, quelle){
-  const s = gl.createShader(typ);
-  gl.shaderSource(s, quelle); gl.compileShader(s);
-  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader: ' + gl.getShaderInfoLog(s));
-  return s;
+/* ---- Die DREI vom Nutzer regelbaren Werte (= EffektEinstellungen.kt) ---- */
+const EFFEKT_STANDARD = { weichheit:0.385, tempo:0.5, woelbung:0.49 };
+let EFFEKT = Object.assign({}, EFFEKT_STANDARD);
+/* abgeleitet, exakt wie die App (lerp + coerceIn) */
+function lerp(a,b,t){ return a+(b-a)*Math.max(0,Math.min(1,t)); }
+function abgeleitet(){
+  const w=EFFEKT.weichheit, t=EFFEKT.tempo, r=EFFEKT.woelbung;
+  const zf=lerp(1.3,0.7,t);
+  return {
+    steifigkeit:lerp(0.95,0.82,w), daempfung:lerp(0.07,0.14,w),
+    woelbung:lerp(0.25,0.60,r), loeschDauer:360*zf, behaltDauer:440*zf
+  };
 }
-const vsrc = `#version 300 es
-in vec3 aPos; in vec3 aNormal; in vec2 aUV;
-uniform mat4 uMVP;
-out vec3 vN; out vec2 vUV;
-void main(){ vN=aNormal; vUV=aUV; gl_Position = uMVP*vec4(aPos,1.0); }`;
-const fsrc = `#version 300 es
-precision highp float;
-in vec3 vN; in vec2 vUV;
-uniform sampler2D uTex;
-uniform float uGlass;   // 0..1 behalten (Glas)
-uniform float uDelete;  // 0..1 loeschen (weich/kupfer)
-uniform float uSweep;   // Position des Reflex-Bands 0..1
-uniform float uAlpha;
-out vec4 frag;
+
+/* ----------------------------- WebGL ----------------------------- */
+const glCanvas=document.getElementById('gl');
+const gl=glCanvas.getContext('webgl2',{antialias:true, premultipliedAlpha:false, alpha:true});
+if(!gl){ zeigeFehler('Dein Browser unterstützt kein WebGL2.'); throw new Error('no webgl2'); }
+const ov=document.getElementById('overlay'); const ox=ov.getContext('2d');
+
+function kompiliere(typ,q){ const s=gl.createShader(typ); gl.shaderSource(s,q); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error('Shader: '+gl.getShaderInfoLog(s)); return s; }
+const vsrc=`#version 300 es
+in vec3 aPos; in vec3 aNormal; in vec2 aUV; uniform mat4 uMVP; out vec3 vN; out vec2 vUV;
+void main(){ vN=aNormal; vUV=aUV; gl_Position=uMVP*vec4(aPos,1.0); }`;
+const fsrc=`#version 300 es
+precision highp float; in vec3 vN; in vec2 vUV; uniform sampler2D uTex;
+uniform float uGlass; uniform float uDelete; uniform float uSweep; uniform float uAlpha; out vec4 frag;
 void main(){
-  vec3 N = normalize(vN);
-  vec3 L = normalize(vec3(0.35,0.55,0.85));
-  vec3 V = vec3(0.0,0.0,1.0);
-  vec3 base = texture(uTex, vUV).rgb;
-  float diff = clamp(dot(N,L),0.0,1.0);
-  vec3 H = normalize(L+V);
-  float spec = pow(clamp(dot(N,H),0.0,1.0), mix(22.0,130.0,uGlass));
-  float fres = pow(1.0 - clamp(dot(N,V),0.0,1.0), 3.0);
-  vec3 col = base*(0.74 + 0.34*diff);
-  col += vec3(0.92,0.96,1.0)*spec*mix(0.45,1.3,uGlass);
-  col += vec3(0.70,0.85,0.80)*fres*(0.14 + 0.5*uGlass);
-  if(uGlass>0.001){
-    float band = smoothstep(0.10,0.0, abs((vUV.x*0.6+vUV.y*0.4) - uSweep));
-    col += vec3(0.44,0.76,0.63)*band*uGlass;          // jadegruener Reflex
-    col = mix(col, col*vec3(0.92,1.06,1.0), uGlass*0.25);
-  }
-  if(uDelete>0.001){
-    col = mix(col, col*vec3(1.15,0.68,0.42), uDelete*0.65); // kupfer
-    col *= (1.0 - 0.33*uDelete);
-  }
-  frag = vec4(col, uAlpha);
+  vec3 N=normalize(vN); vec3 L=normalize(vec3(0.35,0.55,0.85)); vec3 V=vec3(0.0,0.0,1.0);
+  vec3 base=texture(uTex,vUV).rgb; float diff=clamp(dot(N,L),0.0,1.0);
+  vec3 H=normalize(L+V); float spec=pow(clamp(dot(N,H),0.0,1.0), mix(22.0,130.0,uGlass));
+  float fres=pow(1.0-clamp(dot(N,V),0.0,1.0),3.0);
+  vec3 col=base*(0.74+0.34*diff);
+  col+=vec3(0.92,0.96,1.0)*spec*mix(0.45,1.3,uGlass);
+  col+=vec3(0.70,0.85,0.80)*fres*(0.14+0.5*uGlass);
+  if(uGlass>0.001){ float band=smoothstep(0.10,0.0,abs((vUV.x*0.6+vUV.y*0.4)-uSweep));
+    col+=vec3(0.44,0.76,0.63)*band*uGlass; col=mix(col,col*vec3(0.92,1.06,1.0),uGlass*0.25); }
+  if(uDelete>0.001){ col=mix(col,col*vec3(1.15,0.68,0.42),uDelete*0.65); col*=(1.0-0.33*uDelete); }
+  frag=vec4(col,uAlpha);
 }`;
-const prog = gl.createProgram();
-gl.attachShader(prog, kompiliere(gl.VERTEX_SHADER, vsrc));
-gl.attachShader(prog, kompiliere(gl.FRAGMENT_SHADER, fsrc));
+const prog=gl.createProgram();
+gl.attachShader(prog,kompiliere(gl.VERTEX_SHADER,vsrc));
+gl.attachShader(prog,kompiliere(gl.FRAGMENT_SHADER,fsrc));
 gl.linkProgram(prog);
-if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Link: ' + gl.getProgramInfoLog(prog));
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error('Link: '+gl.getProgramInfoLog(prog));
 gl.useProgram(prog);
-const loc = {
-  aPos: gl.getAttribLocation(prog,'aPos'),
-  aNormal: gl.getAttribLocation(prog,'aNormal'),
-  aUV: gl.getAttribLocation(prog,'aUV'),
-  uMVP: gl.getUniformLocation(prog,'uMVP'),
-  uTex: gl.getUniformLocation(prog,'uTex'),
-  uGlass: gl.getUniformLocation(prog,'uGlass'),
-  uDelete: gl.getUniformLocation(prog,'uDelete'),
-  uSweep: gl.getUniformLocation(prog,'uSweep'),
-  uAlpha: gl.getUniformLocation(prog,'uAlpha'),
-};
+const loc={ aPos:gl.getAttribLocation(prog,'aPos'), aNormal:gl.getAttribLocation(prog,'aNormal'),
+  aUV:gl.getAttribLocation(prog,'aUV'), uMVP:gl.getUniformLocation(prog,'uMVP'), uTex:gl.getUniformLocation(prog,'uTex'),
+  uGlass:gl.getUniformLocation(prog,'uGlass'), uDelete:gl.getUniformLocation(prog,'uDelete'),
+  uSweep:gl.getUniformLocation(prog,'uSweep'), uAlpha:gl.getUniformLocation(prog,'uAlpha') };
 
-/* ----------------------------- Matrizen (mat4) ---------------------------- */
-function perspektive(fovy, aspect, nah, fern){
-  const f = 1/Math.tan(fovy/2), nf = 1/(nah-fern);
-  return [ f/aspect,0,0,0,  0,f,0,0,  0,0,(fern+nah)*nf,-1,  0,0,2*fern*nah*nf,0 ];
-}
-function multm(a,b){
-  const o = new Array(16);
-  for(let c=0;c<4;c++) for(let r=0;r<4;r++){
-    o[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
-  }
-  return o;
-}
-function translate(x,y,z){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]; }
-function rotX(a){ const c=Math.cos(a),s=Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]; }
-function rotY(a){ const c=Math.cos(a),s=Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]; }
+/* ----------------------------- Mat4 ----------------------------- */
+function perspektive(f_,a,n,fr){ const f=1/Math.tan(f_/2),nf=1/(n-fr);
+  return [f/a,0,0,0, 0,f,0,0, 0,0,(fr+n)*nf,-1, 0,0,2*fr*n*nf,0]; }
+function multm(a,b){ const o=new Array(16); for(let c=0;c<4;c++)for(let r=0;r<4;r++)
+  o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; }
+function translate(x,y,z){ return [1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]; }
+function rotX(a){const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1];}
+function rotY(a){const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1];}
 
-/* ----------------------------- Gitter ------------------------------------- */
-const GW = 40, GH = 56;             // Gitterpunkte: hoeher aufgeloest = glattere Verformung/Licht, weniger "pixelig"
-const HW = 0.72, HH = 0.96;         // halbe Breite/Hoehe der Foto-Karte (Hochformat 3:4)
-const N = GW*GH;
-const px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N); // Position
-const qx = new Float32Array(N), qy = new Float32Array(N), qz = new Float32Array(N); // vorherige Position
-const rx = new Float32Array(N), ry = new Float32Array(N);                           // Ruhelage (xy)
-const posBuf = new Float32Array(N*3), nrmBuf = new Float32Array(N*3), uvBuf = new Float32Array(N*2);
-
+/* ----------------------------- Gitter (= GefuehlsWerte 32x48) ----------------------------- */
+const GW=32, GH=48, HW=0.72, HH=0.96, NN=GW*GH;
+const px=new Float32Array(NN),py=new Float32Array(NN),pz=new Float32Array(NN);
+const qx=new Float32Array(NN),qy=new Float32Array(NN),qz=new Float32Array(NN);
+const rx=new Float32Array(NN),ry=new Float32Array(NN);
+const posBuf=new Float32Array(NN*3),nrmBuf=new Float32Array(NN*3),uvBuf=new Float32Array(NN*2);
 function idx(i,j){ return j*GW+i; }
-function setzeRuhe(){
-  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
-    const u = i/(GW-1), v = j/(GH-1);
-    const x = (u*2-1)*HW, y = (1 - v*2)*HH;
-    const k = idx(i,j);
-    rx[k]=x; ry[k]=y;
-    px[k]=x; py[k]=y; pz[k]=0;
-    qx[k]=x; qy[k]=y; qz[k]=0;
-    uvBuf[k*2]=u; uvBuf[k*2+1]=v;
-  }
-}
+function setzeRuhe(){ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){
+  const u=i/(GW-1),v=j/(GH-1), x=(u*2-1)*HW, y=(1-v*2)*HH, k=idx(i,j);
+  rx[k]=x; ry[k]=y; px[k]=x; py[k]=y; pz[k]=0; qx[k]=x; qy[k]=y; qz[k]=0; uvBuf[k*2]=u; uvBuf[k*2+1]=v; } }
 setzeRuhe();
-
-const paare = [];
-function fuegePaar(a,b){ const dx=rx[a]-rx[b], dy=ry[a]-ry[b]; paare.push(a,b, Math.hypot(dx,dy)); }
-for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
-  const k=idx(i,j);
-  if(i+1<GW) fuegePaar(k, idx(i+1,j));
-  if(j+1<GH) fuegePaar(k, idx(i,j+1));
-  if(i+1<GW&&j+1<GH) fuegePaar(k, idx(i+1,j+1));
-  if(i+1<GW&&j-1>=0) fuegePaar(k, idx(i+1,j-1));
-  if(i+2<GW) fuegePaar(k, idx(i+2,j));
-  if(j+2<GH) fuegePaar(k, idx(i,j+2));
-}
-const paarF = new Float32Array(paare);
-
-const indizes = [];
-for(let j=0;j<GH-1;j++) for(let i=0;i<GW-1;i++){
-  const a=idx(i,j), b=idx(i+1,j), c=idx(i,j+1), d=idx(i+1,j+1);
-  indizes.push(a,b,c, b,d,c);
-}
-const idxArr = new Uint16Array(indizes);
-
-const vboPos = gl.createBuffer(), vboNrm = gl.createBuffer(), vboUV = gl.createBuffer(), ebo = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, vboUV); gl.bufferData(gl.ARRAY_BUFFER, uvBuf, gl.STATIC_DRAW);
+const paare=[];
+function fuegePaar(a,b){ paare.push(a,b,Math.hypot(rx[a]-rx[b],ry[a]-ry[b])); }
+for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){ const k=idx(i,j);
+  if(i+1<GW)fuegePaar(k,idx(i+1,j)); if(j+1<GH)fuegePaar(k,idx(i,j+1));
+  if(i+1<GW&&j+1<GH)fuegePaar(k,idx(i+1,j+1)); if(i+1<GW&&j-1>=0)fuegePaar(k,idx(i+1,j-1));
+  if(i+2<GW)fuegePaar(k,idx(i+2,j)); if(j+2<GH)fuegePaar(k,idx(i,j+2)); }
+const paarF=new Float32Array(paare);
+const indizes=[]; for(let j=0;j<GH-1;j++)for(let i=0;i<GW-1;i++){
+  const a=idx(i,j),b=idx(i+1,j),c=idx(i,j+1),d=idx(i+1,j+1); indizes.push(a,b,c,b,d,c); }
+const idxArr=new Uint16Array(indizes);
+const vboPos=gl.createBuffer(),vboNrm=gl.createBuffer(),vboUV=gl.createBuffer(),ebo=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,vboUV); gl.bufferData(gl.ARRAY_BUFFER,uvBuf,gl.STATIC_DRAW);
 gl.enableVertexAttribArray(loc.aUV); gl.vertexAttribPointer(loc.aUV,2,gl.FLOAT,false,0,0);
-gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idxArr,gl.STATIC_DRAW);
 
-/* ----------------------------- Textur / "Foto" ---------------------------- */
-const tex = gl.createTexture();
-gl.bindTexture(gl.TEXTURE_2D, tex);
-// LINEAR_MIPMAP_LINEAR = weiche Verkleinerung ohne Flimmern/Treppen ("weniger pixelig")
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-// Anisotrope Filterung: scharf auch bei geneigter Flaeche (falls Geraet es kann)
-const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
-if(anisoExt){ const maxA=gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-  gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8,maxA)); }
+/* ----------------------------- Textur / Foto ----------------------------- */
+const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+const anisoExt=gl.getExtension('EXT_texture_filter_anisotropic');
+if(anisoExt){ gl.texParameterf(gl.TEXTURE_2D,anisoExt.TEXTURE_MAX_ANISOTROPY_EXT,
+  Math.min(8,gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
 
-const fotoCanvas = document.createElement('canvas'); fotoCanvas.width=1024; fotoCanvas.height=1365;
-const fc = fotoCanvas.getContext('2d');
-const szenen = [
-  {himmel:['#2a4a63','#e6b98a'], boden:'#20323a', sonne:'#ffe3b0'},
-  {himmel:['#3a3350','#c98a5b'], boden:'#141f24', sonne:'#ffd9a0'},
-  {himmel:['#1f3b44','#6fc3a1'], boden:'#15242a', sonne:'#eaf7ef'},
-  {himmel:['#402a2f','#d79a6a'], boden:'#1a1416', sonne:'#ffd0a0'},
+const fotoCanvas=document.createElement('canvas'); fotoCanvas.width=1024; fotoCanvas.height=1365;
+const fc=fotoCanvas.getContext('2d');
+// 5 feste, abwechslungsreiche Beispiel-Szenen (fotoreal-anmutend, ohne Label)
+const SZENEN=[
+  {h:['#243f58','#f0b878'], b:'#1b2a30', s:'#ffe6b0', sx:.70, sy:.30},          // Sonnenuntergang
+  {h:['#123640','#74c8a6'], b:'#0c1e24', s:'#ecf9f0', sx:.30, sy:.26},          // Meer am Abend
+  {h:['#3a2f4e','#e2a0a0'], b:'#1a1520', s:'#ffe0cc', sx:.60, sy:.24},          // Morgenrot
+  {h:['#3b4a26','#e6c86a'], b:'#1e220e', s:'#fff2b8', sx:.48, sy:.22},          // Goldenes Feld
+  {h:['#0d1430','#2b3c6a'], b:'#080c1a', s:'#e6ecff', sx:.74, sy:.20, nacht:true}, // Sternennacht
 ];
-function mische(a,b,t){
-  const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
-  const ar=(pa>>16)&255,ag=(pa>>8)&255,ab=pa&255, br=(pb>>16)&255,bg=(pb>>8)&255,bb=pb&255;
-  return `rgb(${Math.round(ar+(br-ar)*t)},${Math.round(ag+(bg-ag)*t)},${Math.round(ab+(bb-ab)*t)})`;
+function mische(a,b,t){ const pa=parseInt(a.slice(1),16),pb=parseInt(b.slice(1),16);
+  const ar=(pa>>16)&255,ag=(pa>>8)&255,ab=pa&255,br=(pb>>16)&255,bg=(pb>>8)&255,bb=pb&255;
+  return `rgb(${Math.round(ar+(br-ar)*t)},${Math.round(ag+(bg-ag)*t)},${Math.round(ab+(bb-ab)*t)})`; }
+// Zeichnet eine Szene in einen BELIEBIGEN 2D-Kontext (so kann jede Beispiel-Szene
+// in ihr eigenes Canvas gebacken werden). Kein Text-Label -> wirkt wie ein echtes Foto.
+function maleSzene(ctx,W,H,s){
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,s.h[0]); g.addColorStop(.58,s.h[1]); g.addColorStop(1,s.b);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  if(s.nacht){ ctx.fillStyle='#fff';
+    for(let i=0;i<140;i++){ ctx.globalAlpha=Math.random()*.7+.15;
+      ctx.beginPath(); ctx.arc(Math.random()*W, Math.random()*H*.62, Math.random()*1.6+.3, 0, 7); ctx.fill(); }
+    ctx.globalAlpha=1; }
+  const sx=W*s.sx, sy=H*s.sy, sr=W*(s.nacht?.30:.56), sg=ctx.createRadialGradient(sx,sy,0,sx,sy,sr);
+  sg.addColorStop(0,s.s); sg.addColorStop(s.nacht?.22:.16,s.s); sg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation='lighter'; ctx.fillStyle=sg; ctx.fillRect(0,0,W,H); ctx.globalCompositeOperation='source-over';
+  for(let l=0;l<4;l++){ const yb=H*(.52+l*.12), amp=H*(.085-l*.011), ph=l*2.3+s.sx*5, t=l/3;
+    const lg=ctx.createLinearGradient(0,yb-H*.12,0,H); lg.addColorStop(0,mische(s.h[1],s.b,.4+.28*t)); lg.addColorStop(1,s.b);
+    ctx.fillStyle=lg; ctx.beginPath(); ctx.moveTo(0,H);
+    for(let x=0;x<=W;x+=5) ctx.lineTo(x, yb+Math.sin(x*.004+ph)*amp+Math.sin(x*.011+ph*2)*amp*.45);
+    ctx.lineTo(W,H); ctx.closePath(); ctx.fill(); }
+  const vg=ctx.createRadialGradient(W/2,H*.42,H*.28,W/2,H*.52,H*.9);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.5)'); ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  const bd=ctx.getImageData(0,0,W,H),d=bd.data; for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*8; d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
+  ctx.putImageData(bd,0,0);
 }
-function malePlatzhalter(s, nr){
-  const W=fotoCanvas.width, H=fotoCanvas.height;
-  // Weicher Himmel
-  const g = fc.createLinearGradient(0,0,0,H);
-  g.addColorStop(0, s.himmel[0]); g.addColorStop(0.55, s.himmel[1]); g.addColorStop(1, s.boden);
-  fc.fillStyle=g; fc.fillRect(0,0,W,H);
-  // Weicher Sonnen-Schein (radialer Glow, additiv)
-  const sx=W*0.72, sy=H*0.28, sr=W*0.55;
-  const sg=fc.createRadialGradient(sx,sy,0, sx,sy,sr);
-  sg.addColorStop(0, s.sonne); sg.addColorStop(0.16, s.sonne); sg.addColorStop(1,'rgba(0,0,0,0)');
-  fc.globalCompositeOperation='lighter'; fc.fillStyle=sg; fc.fillRect(0,0,W,H);
-  fc.globalCompositeOperation='source-over';
-  // Mehrere weiche Huegel-Schichten (hinten heller, vorne dunkler) = Tiefe
-  for(let layer=0; layer<3; layer++){
-    const yb = H*(0.55+layer*0.13), amp = 90 - layer*16, phase = nr + layer*1.7, t=layer/2;
-    const lg = fc.createLinearGradient(0,yb-160,0,H);
-    lg.addColorStop(0, mische(s.himmel[1], s.boden, 0.35+0.3*t)); lg.addColorStop(1, s.boden);
-    fc.fillStyle=lg; fc.beginPath(); fc.moveTo(0,H);
-    for(let x=0;x<=W;x+=6){ fc.lineTo(x, yb + Math.sin(x*0.004+phase)*amp + Math.sin(x*0.013+phase*2)*amp*0.4); }
-    fc.lineTo(W,H); fc.closePath(); fc.fill();
-  }
-  // Sanfte Vignette
-  const vg=fc.createRadialGradient(W/2,H*0.44,H*0.3, W/2,H*0.5,H*0.85);
-  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.45)');
-  fc.fillStyle=vg; fc.fillRect(0,0,W,H);
-  // Feiner Film-Korn -> wirkt photographisch statt "digital/pixelig"
-  const bild=fc.getImageData(0,0,W,H), d=bild.data;
-  for(let i=0;i<d.length;i+=4){ const n=(Math.random()-0.5)*9; d[i]+=n; d[i+1]+=n; d[i+2]+=n; }
-  fc.putImageData(bild,0,0);
-  // Dezentes Label in der weichen Titel-Schrift
-  fc.fillStyle='rgba(233,227,216,.82)'; fc.font='600 50px Fraunces, Georgia, serif';
-  fc.fillText('Erinnerung '+(nr+1), 64, H-80);
+// Backt die 5 Szenen EINMAL in je ein eigenes Canvas -> das Standard-Deck zum Vorführen.
+function baueBeispielDeck(){ return SZENEN.map(s=>{ const c=document.createElement('canvas'); c.width=900; c.height=1200;
+  maleSzene(c.getContext('2d'),900,1200,s); return c; }); }
+function maleFoto(img){ const W=fotoCanvas.width,H=fotoCanvas.height;
+  fc.fillStyle='#0b2127'; fc.fillRect(0,0,W,H);
+  const sc=Math.max(W/img.width,H/img.height), dw=img.width*sc, dh=img.height*sc;   // cover-fit (Hochformat 3:4)
+  fc.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
 }
-function ladePlatzhalter(nr){
-  malePlatzhalter(szenen[nr % szenen.length], nr);
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE, fotoCanvas);
-  gl.generateMipmap(gl.TEXTURE_2D);   // Mipmap-Kette fuer weiche, flimmerfreie Darstellung
-}
-function zeigeFoto(nr){ ladePlatzhalter(nr); }
+function ladeTextur(){ gl.bindTexture(gl.TEXTURE_2D,tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fotoCanvas); gl.generateMipmap(gl.TEXTURE_2D); }
+function zeigeFoto(nr){ if(nr<deck.length){ maleFoto(deck[nr]); ladeTextur(); } }
 
-/* ----------------------------- Zustand ------------------------------------ */
-const ZUSTAND = { RUHE:0, GRIFF:1, ENTSCHEIDET:2 };
-let zustand = ZUSTAND.RUHE;
-let fotoNr = 0;
-let griffK = -1;
-let griffZielX=0, griffZielY=0;
-let letzteFingerX=0, fingerVX=0, letzteZeit=0;
-let glass=0, del=0, sweep=0, alpha=1;
-let stapel=0;
-let verlauf=[];
-let anim=null;
+/* ----------------------------- Zustand ----------------------------- */
+const Z={RUHE:0,GRIFF:1,ENTSCHEIDET:2}; let zustand=Z.RUHE;
+let fotoNr=0, griffK=-1, griffZielX=0, griffZielY=0, letzteFingerX=0, fingerVX=0, letzteZeit=0;
+let glass=0, del=0, sweep=0, alpha=1, stapel=0, delCount=0, verlauf=[], anim=null;
+let deck=baueBeispielDeck(); // Standard: 5 feste Beispielszenen; wird durch Upload ersetzt
+let eigeneFotos=false;       // true, sobald der Nutzer eigene Fotos geladen hat
 
-/* ----------------------------- Sim: ein Schritt --------------------------- */
-function simSchritt(dtSub){
-  const d = 1 - GEFUEHL.daempfung;
-  for(let k=0;k<N;k++){
-    const nx = px[k] + (px[k]-qx[k])*d;
-    const ny = py[k] + (py[k]-qy[k])*d;
-    const nz = pz[k] + (pz[k]-qz[k])*d;
-    qx[k]=px[k]; qy[k]=py[k]; qz[k]=pz[k];
-    px[k]=nx; py[k]=ny; pz[k]=nz;
-  }
-  for(let it=0; it<3; it++){   // mehr Iterationen = Gummihaut zieht schneller nach (schnappiger Wisch)
-    for(let p=0; p<paarF.length; p+=3){
-      const a=paarF[p]|0, b=paarF[p+1]|0, rest=paarF[p+2];
-      let dx=px[b]-px[a], dy=py[b]-py[a], dz=pz[b]-pz[a];
-      let len=Math.hypot(dx,dy,dz); if(len<1e-6) continue;
-      const diff=(len-rest)/len * 0.5 * GEFUEHL.steifigkeit;
-      dx*=diff; dy*=diff; dz*=diff;
-      px[a]+=dx; py[a]+=dy; pz[a]+=dz;
-      px[b]-=dx; py[b]-=dy; pz[b]-=dz;
-    }
-  }
-  const rk = GEFUEHL.rueckstellkraft;
-  for(let k=0;k<N;k++){
-    const ex = rx[k]-px[k], ey = ry[k]-py[k];
-    const dist = Math.hypot(ex,ey);
-    const kraft = rk * (1 + Math.pow(dist, GEFUEHL.rueckstellSteigend));
-    px[k]+=ex*kraft; py[k]+=ey*kraft;
-    pz[k]+= (0 - pz[k]) * (rk*2.2);
-  }
-  if(zustand===ZUSTAND.GRIFF && griffK>=0){
-    px[griffK]=griffZielX; py[griffK]=griffZielY;
-    const wr = GEFUEHL.woelbRadius, w = GEFUEHL.woelbung;
-    for(let k=0;k<N;k++){
-      const dx=rx[k]-rx[griffK], dy=ry[k]-ry[griffK];
-      const fall = Math.exp(-(dx*dx+dy*dy)/(wr*wr));
-      pz[k]+= (w*fall - pz[k]) * 0.35;
-    }
-  }
-  if(!isFinite(px[0]) || !isFinite(py[0]) || !isFinite(pz[0])){
-    setzeRuhe(); zustand=ZUSTAND.RUHE; griffK=-1;
-  }
+/* ----------------------------- Sim (= WeichkoerperSim.kt) ----------------------------- */
+function simSchritt(){ const A=abgeleitet(); const d=1-A.daempfung;
+  for(let k=0;k<NN;k++){ const nx=px[k]+(px[k]-qx[k])*d, ny=py[k]+(py[k]-qy[k])*d, nz=pz[k]+(pz[k]-qz[k])*d;
+    qx[k]=px[k];qy[k]=py[k];qz[k]=pz[k]; px[k]=nx;py[k]=ny;pz[k]=nz; }
+  for(let it=0;it<3;it++){ for(let p=0;p<paarF.length;p+=3){ const a=paarF[p]|0,b=paarF[p+1]|0,rest=paarF[p+2];
+    let dx=px[b]-px[a],dy=py[b]-py[a],dz=pz[b]-pz[a]; let len=Math.hypot(dx,dy,dz); if(len<1e-6)continue;
+    const diff=(len-rest)/len*0.5*A.steifigkeit; dx*=diff;dy*=diff;dz*=diff;
+    px[a]+=dx;py[a]+=dy;pz[a]+=dz; px[b]-=dx;py[b]-=dy;pz[b]-=dz; } }
+  const rk=FIX.rueckstellkraft;
+  for(let k=0;k<NN;k++){ const ex=rx[k]-px[k],ey=ry[k]-py[k],dist=Math.hypot(ex,ey);
+    const kraft=rk*(1+Math.pow(dist,FIX.rueckstellSteigend)); px[k]+=ex*kraft; py[k]+=ey*kraft; pz[k]+=(0-pz[k])*(rk*2.2); }
+  if(zustand===Z.GRIFF&&griffK>=0){ px[griffK]=griffZielX; py[griffK]=griffZielY;
+    const wr=FIX.woelbRadius,w=A.woelbung;
+    for(let k=0;k<NN;k++){ const dx=rx[k]-rx[griffK],dy=ry[k]-ry[griffK],fall=Math.exp(-(dx*dx+dy*dy)/(wr*wr));
+      pz[k]+=(w*fall-pz[k])*0.35; } }
+  if(!isFinite(px[0])||!isFinite(py[0])||!isFinite(pz[0])){ setzeRuhe(); zustand=Z.RUHE; griffK=-1; }
 }
+function baueMesh(atmenZ){ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){ const k=idx(i,j);
+    posBuf[k*3]=px[k]; posBuf[k*3+1]=py[k]; posBuf[k*3+2]=pz[k]+atmenZ*Math.sin((i+j)*0.3); }
+  for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){ const k=idx(i,j);
+    const il=idx(Math.max(0,i-1),j),ir=idx(Math.min(GW-1,i+1),j),jd=idx(i,Math.max(0,j-1)),ju=idx(i,Math.min(GH-1,j+1));
+    const tx=posBuf[ir*3]-posBuf[il*3],ty=posBuf[ir*3+1]-posBuf[il*3+1],tz=posBuf[ir*3+2]-posBuf[il*3+2];
+    const bx=posBuf[ju*3]-posBuf[jd*3],by=posBuf[ju*3+1]-posBuf[jd*3+1],bz=posBuf[ju*3+2]-posBuf[jd*3+2];
+    let nx=ty*bz-tz*by,ny=tz*bx-tx*bz,nz=tx*by-ty*bx; const l=Math.hypot(nx,ny,nz)||1;
+    nrmBuf[k*3]=nx/l; nrmBuf[k*3+1]=ny/l; nrmBuf[k*3+2]=nz/l; } }
 
-/* ----------------------------- Normalen ----------------------------------- */
-function baueMesh(atmenZ){
-  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
-    const k=idx(i,j);
-    posBuf[k*3]=px[k]; posBuf[k*3+1]=py[k]; posBuf[k*3+2]=pz[k]+atmenZ*Math.sin((i+j)*0.3);
-  }
-  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
-    const k=idx(i,j);
-    const il=idx(Math.max(0,i-1),j), ir=idx(Math.min(GW-1,i+1),j);
-    const jd=idx(i,Math.max(0,j-1)), ju=idx(i,Math.min(GH-1,j+1));
-    const tx=posBuf[ir*3]-posBuf[il*3], ty=posBuf[ir*3+1]-posBuf[il*3+1], tz=posBuf[ir*3+2]-posBuf[il*3+2];
-    const bx=posBuf[ju*3]-posBuf[jd*3], by=posBuf[ju*3+1]-posBuf[jd*3+1], bz=posBuf[ju*3+2]-posBuf[jd*3+2];
-    let nx=ty*bz-tz*by, ny=tz*bx-tx*bz, nz=tx*by-ty*bx;
-    const l=Math.hypot(nx,ny,nz)||1; nrmBuf[k*3]=nx/l; nrmBuf[k*3+1]=ny/l; nrmBuf[k*3+2]=nz/l;
-  }
+/* ----------------------------- Kamera / Fit (liest die CANVAS-Größe) ----------------------------- */
+let proj,camDist=3,fitX=1,fitY=1,aspect=1; const FOV=42*Math.PI/180;
+function passeGroesse(){ const r=glCanvas.getBoundingClientRect(); if(r.width<2||r.height<2) return;
+  const dpr=Math.min(window.devicePixelRatio||1,3);
+  const w=Math.floor(r.width*dpr),h=Math.floor(r.height*dpr);
+  glCanvas.width=w; glCanvas.height=h; ov.width=w; ov.height=h; gl.viewport(0,0,w,h); aspect=w/h;
+  const t=Math.tan(FOV/2); camDist=Math.max((HH*1.18)/t,(HW*1.12)/(t*aspect)); proj=perspektive(FOV,aspect,0.1,50);
+  const mvp=multm(proj,translate(0,0,-camDist));
+  const pr=(x,y)=>{const cw=mvp[3]*x+mvp[7]*y+mvp[15]; return [(mvp[0]*x+mvp[4]*y+mvp[12])/cw,(mvp[1]*x+mvp[5]*y+mvp[13])/cw];};
+  fitX=pr(HW,0)[0]; fitY=pr(0,HH)[1];
 }
+window.addEventListener('resize',()=>requestAnimationFrame(passeGroesse));
+function fingerZuModell(cx,cy){ const r=glCanvas.getBoundingClientRect();
+  const ndcX=((cx-r.left)/r.width)*2-1, ndcY=1-((cy-r.top)/r.height)*2; return [ndcX/fitX*HW, ndcY/fitY*HH]; }
 
-/* ----------------------------- Kamera / Fit ------------------------------- */
-let proj, camDist=3, fitX=1, fitY=1, aspect=1;
-const FOV = 42*Math.PI/180;
-function passeGroesse(){
-  const dpr = Math.min(window.devicePixelRatio||1, 3);   // bis 3x = schaerfer auf dem iPhone
-  const w = Math.floor(window.innerWidth*dpr), h = Math.floor(window.innerHeight*dpr);
-  glCanvas.width=w; glCanvas.height=h; ov.width=w; ov.height=h;
-  gl.viewport(0,0,w,h);
-  aspect = w/h;
-  const t = Math.tan(FOV/2);
-  camDist = Math.max((HH*1.18)/t, (HW*1.12)/(t*aspect));
-  proj = perspektive(FOV, aspect, 0.1, 50);
-  const mvp = multm(proj, translate(0,0,-camDist));
-  const projiziere=(x,y)=>{ const cw = mvp[3]*x+mvp[7]*y+mvp[15]; return [ (mvp[0]*x+mvp[4]*y+mvp[12])/cw, (mvp[1]*x+mvp[5]*y+mvp[13])/cw ]; };
-  fitX = projiziere(HW,0)[0]; fitY = projiziere(0,HH)[1];
-}
-window.addEventListener('resize', passeGroesse); passeGroesse();
-
-function fingerZuModell(clientX, clientY){
-  const ndcX = (clientX/window.innerWidth)*2-1;
-  const ndcY = 1-(clientY/window.innerHeight)*2;
-  return [ ndcX/fitX*HW, ndcY/fitY*HH ];
-}
-
-/* ----------------------------- Eingabe ------------------------------------ */
-function naechsterPartikel(mx,my){
-  let best=-1, bd=1e9;
-  for(let k=0;k<N;k++){ const d=(rx[k]-mx)**2+(ry[k]-my)**2; if(d<bd){bd=d;best=k;} }
-  return best;
-}
+/* ----------------------------- Eingabe ----------------------------- */
+function naechsterPartikel(mx,my){ let best=-1,bd=1e9; for(let k=0;k<NN;k++){const d=(rx[k]-mx)**2+(ry[k]-my)**2; if(d<bd){bd=d;best=k;}} return best; }
 function vibr(ms){ if(navigator.vibrate) try{navigator.vibrate(ms);}catch(e){} }
+function zeigerStart(x,y){ if(zustand===Z.ENTSCHEIDET)return; const [mx,my]=fingerZuModell(x,y);
+  griffK=naechsterPartikel(mx,my); griffZielX=mx; griffZielY=my; zustand=Z.GRIFF; letzteFingerX=mx; letzteZeit=performance.now(); fingerVX=0; vibr(8); }
+function zeigerBewegt(x,y){ if(zustand!==Z.GRIFF)return; const [mx,my]=fingerZuModell(x,y); griffZielX=mx; griffZielY=my;
+  const jt=performance.now(),dt=Math.max(1,jt-letzteZeit); fingerVX=(mx-letzteFingerX)/(dt/1000); letzteFingerX=mx; letzteZeit=jt; kante(); }
+function zeigerEnde(){ if(zustand!==Z.GRIFF)return; const a=griffZielX, schnell=Math.abs(fingerVX)>FIX.flinkSchwelle, ueber=Math.abs(a)>FIX.schwelle*HW*2;
+  if(ueber||schnell){ const links=(a<0)||(schnell&&fingerVX<0); starteEntscheidung(links?'loeschen':'behalten'); }
+  else { zustand=Z.RUHE; griffK=-1; setzeKante(0); } }
+glCanvas.addEventListener('pointerdown',e=>{ glCanvas.setPointerCapture(e.pointerId); zeigerStart(e.clientX,e.clientY); });
+glCanvas.addEventListener('pointermove',e=> zeigerBewegt(e.clientX,e.clientY));
+glCanvas.addEventListener('pointerup',zeigerEnde); glCanvas.addEventListener('pointercancel',zeigerEnde);
 
-function zeigerStart(x,y){
-  if(zustand===ZUSTAND.ENTSCHEIDET) return;
-  const [mx,my]=fingerZuModell(x,y);
-  griffK=naechsterPartikel(mx,my);
-  griffZielX=mx; griffZielY=my;
-  zustand=ZUSTAND.GRIFF;
-  letzteFingerX=mx; letzteZeit=performance.now(); fingerVX=0;
-  vibr(8);
-}
-function zeigerBewegt(x,y){
-  if(zustand!==ZUSTAND.GRIFF) return;
-  const [mx,my]=fingerZuModell(x,y);
-  griffZielX=mx; griffZielY=my;
-  const jetzt=performance.now(), dt=Math.max(1,(jetzt-letzteZeit));
-  fingerVX = (mx-letzteFingerX)/(dt/1000);
-  letzteFingerX=mx; letzteZeit=jetzt;
-  aktualisiereKantenFarbe();
-}
-function zeigerEnde(){
-  if(zustand!==ZUSTAND.GRIFF) return;
-  const auslenkung = griffZielX;
-  const schnell = Math.abs(fingerVX) > GEFUEHL.flinkSchwelle;
-  const ueber = Math.abs(auslenkung) > GEFUEHL.schwelle*HW*2;
-  if(ueber || schnell){
-    const links = (auslenkung<0) || (schnell && fingerVX<0);
-    starteEntscheidung(links ? 'loeschen' : 'behalten');
-  } else {
-    zustand=ZUSTAND.RUHE; griffK=-1;
-    setzeKantenFarbe(0);
-  }
-}
-glCanvas.addEventListener('pointerdown', e=>{ glCanvas.setPointerCapture(e.pointerId); zeigerStart(e.clientX,e.clientY); });
-glCanvas.addEventListener('pointermove', e=> zeigerBewegt(e.clientX,e.clientY));
-glCanvas.addEventListener('pointerup', zeigerEnde);
-glCanvas.addEventListener('pointercancel', zeigerEnde);
+/* ----------------------------- Entscheidung / Animationen ----------------------------- */
+function setHeader(){ document.getElementById('behZahl').textContent=stapel;
+  const chip=document.getElementById('chip'); document.getElementById('chipZahl').textContent=delCount;
+  chip.classList.toggle('an', delCount>0); }
+function starteEntscheidung(typ){ if(zustand===Z.ENTSCHEIDET)return; const A=abgeleitet();
+  zustand=Z.ENTSCHEIDET; griffK=-1; vibr(typ==='loeschen'?24:[12,30,12]); verlauf.push({typ,fotoNr});
+  anim={art:typ,t0:performance.now(),dauer: typ==='loeschen'?A.loeschDauer:A.behaltDauer};
+  if(typ==='behalten') stapel++; else { delCount++; zeigeRueck(); } setHeader(); }
+function naechstesFoto(){ fotoNr++;
+  if(deck.length && fotoNr>=deck.length){ zeigeFertig(); return; }
+  setzeRuhe(); zeigeFoto(fotoNr); glass=0;del=0;alpha=1; zustand=Z.RUHE; anim=null;
+  for(let k=0;k<NN;k++){ pz[k]=-0.6; qz[k]=-0.6; } }
+function starteRueckgaengig(){ if(verlauf.length===0||zustand===Z.ENTSCHEIDET)return; const l=verlauf.pop();
+  if(l.typ==='behalten') stapel=Math.max(0,stapel-1); else delCount=Math.max(0,delCount-1); setHeader();
+  fotoNr=l.fotoNr; setzeRuhe(); zeigeFoto(fotoNr); glass=0;del=0;alpha=1; zustand=Z.RUHE;
+  anim={art:'rueck',t0:performance.now(),dauer:350}; vibr(10);
+  const vl=l.typ==='loeschen'; for(let k=0;k<NN;k++){ px[k]+= vl?-0.9:0.9; qx[k]=px[k]; } }
 
-/* ----------------------------- Entscheidung + Animationen ----------------- */
-function starteEntscheidung(typ){
-  zustand=ZUSTAND.ENTSCHEIDET; griffK=-1;
-  vibr(typ==='loeschen'? 24 : [12,30,12]);
-  verlauf.push({typ, fotoNr});
-  anim = { art:typ, t0:performance.now(), dauer: typ==='loeschen'?GEFUEHL.loeschDauer:GEFUEHL.behaltDauer };
-  if(typ==='behalten') stapel++;
-  // Rueckgaengig NUR nach dem Loeschen anzeigen (2s, animiert)
-  if(typ==='loeschen') zeigeRueckKnopfLoesch();
-}
-function naechstesFoto(){
-  fotoNr++; setzeRuhe(); zeigeFoto(fotoNr);
-  glass=0; del=0; alpha=1; zustand=ZUSTAND.RUHE; anim=null;
-  for(let k=0;k<N;k++){ pz[k]=-0.6; qz[k]=-0.6; }
-}
-function starteRueckgaengig(){
-  if(verlauf.length===0 || zustand===ZUSTAND.ENTSCHEIDET) return;
-  const letzte = verlauf.pop();
-  if(letzte.typ==='behalten') stapel=Math.max(0,stapel-1);
-  fotoNr = letzte.fotoNr;
-  setzeRuhe(); zeigeFoto(fotoNr);
-  glass=0; del=0; alpha=1; zustand=ZUSTAND.RUHE;
-  anim = { art:'rueck', t0:performance.now(), dauer:350 };
-  vibr(10);
-  const vonLinks = letzte.typ==='loeschen';
-  for(let k=0;k<N;k++){ px[k]+= vonLinks? -0.9 : 0.9; qx[k]=px[k]; }
-}
-
-/* ----------------------------- Render-Schleife ---------------------------- */
-let tiltX=0, tiltY=0, zielTiltX=0, zielTiltY=0;
-glCanvas.addEventListener('pointermove', e=>{
-  if(zustand===ZUSTAND.GRIFF) return;
+/* ----------------------------- Render ----------------------------- */
+let tiltX=0,tiltY=0,zielTiltX=0,zielTiltY=0;
+window.addEventListener('pointermove',e=>{ if(zustand===Z.GRIFF)return;
   const nx=(e.clientX/window.innerWidth)*2-1, ny=(e.clientY/window.innerHeight)*2-1;
-  zielTiltY = nx*GEFUEHL.neigung*Math.PI/180;
-  zielTiltX = ny*GEFUEHL.neigung*Math.PI/180;
-});
+  zielTiltY=nx*FIX.neigung*Math.PI/180; zielTiltX=ny*FIX.neigung*Math.PI/180; });
 let sensorAngefragt=false;
-function frageNeigung(){
-  if(sensorAngefragt) return; sensorAngefragt=true;
-  const start=()=> window.addEventListener('deviceorientation', e=>{
-    if(e.gamma==null) return;
-    zielTiltY = Math.max(-1,Math.min(1,e.gamma/30))*GEFUEHL.neigung*Math.PI/180;
-    zielTiltX = Math.max(-1,Math.min(1,(e.beta-45)/30))*GEFUEHL.neigung*Math.PI/180;
-  });
+function frageNeigung(){ if(sensorAngefragt)return; sensorAngefragt=true;
+  const start=()=> window.addEventListener('deviceorientation',e=>{ if(e.gamma==null)return;
+    zielTiltY=Math.max(-1,Math.min(1,e.gamma/30))*FIX.neigung*Math.PI/180;
+    zielTiltX=Math.max(-1,Math.min(1,(e.beta-45)/30))*FIX.neigung*Math.PI/180; });
   if(typeof DeviceOrientationEvent!=='undefined' && DeviceOrientationEvent.requestPermission){
-    DeviceOrientationEvent.requestPermission().then(r=>{ if(r==='granted') start(); }).catch(()=>{});
-  } else start();
-}
-window.addEventListener('pointerdown', frageNeigung, {once:true});
+    DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')start();}).catch(()=>{}); } else start(); }
+window.addEventListener('pointerdown',frageNeigung,{once:true});
 
-let tPrev=performance.now(), fpsAkk=0, fpsN=0, fpsAnzeige=0;
-function rahmen(t){
-  const dt = Math.min(0.05, (t-tPrev)/1000); tPrev=t;
-  let atmenZ = GEFUEHL.atmen * Math.sin(t*0.0016);
-
-  if(anim){
-    const p = Math.min(1,(t-anim.t0)/anim.dauer);
-    const e = p*p*(3-2*p);
-    if(anim.art==='loeschen'){
-      del=e; alpha=1-e*0.9;
-      for(let k=0;k<N;k++){
-        const zx=-HW-0.2, zy=ry[k]*(1-e*0.7);
-        px[k]+=(zx-px[k])*0.18*e; py[k]+=(zy-py[k])*0.12*e;
-        pz[k]+=Math.sin(ry[k]*6+e*6)*0.02*e;
-      }
-      if(p>=1) naechstesFoto();
-    } else if(anim.art==='behalten'){
-      glass=e; sweep=e; alpha=1;
-      for(let k=0;k<N;k++){ px[k]+=(rx[k]-px[k])*0.4; py[k]+=(ry[k]-py[k])*0.4; pz[k]*=0.7; }
-      if(p>0.6){ const q=(p-0.6)/0.4; for(let k=0;k<N;k++){ px[k]+= (HW*2.5)*0.06*q; } }
-      if(p>=1) naechstesFoto();
-    } else if(anim.art==='rueck'){
-      del=0; glass=0; alpha=1;
-      if(p>=1) anim=null;
-    }
-  } else {
-    glass += (0-glass)*0.2; del += (0-del)*0.2;
-  }
-
-  const sub = Math.max(1, GEFUEHL.substufen|0);
-  const dtSub = (1/60)/sub;
-  for(let s=0;s<sub;s++) simSchritt(dtSub);
-
+let tPrev=performance.now();
+function rahmen(t){ requestAnimationFrame(rahmen);
+  if(glCanvas.offsetParent===null) { tPrev=t; return; }   // Menü: nicht rendern
+  if(!proj){ passeGroesse(); if(!proj){ tPrev=t; return; } }   // Schutz: nie ohne Projektionsmatrix rendern
+  const dt=Math.min(.05,(t-tPrev)/1000); tPrev=t; const atmenZ=FIX.atmen*Math.sin(t*0.0016);
+  if(anim){ const p=Math.min(1,(t-anim.t0)/anim.dauer), e=p*p*(3-2*p);
+    if(anim.art==='loeschen'){ del=e; alpha=1-e*0.9;
+      for(let k=0;k<NN;k++){ const zx=-HW-0.2, zy=ry[k]*(1-e*0.7); px[k]+=(zx-px[k])*0.18*e; py[k]+=(zy-py[k])*0.12*e; pz[k]+=Math.sin(ry[k]*6+e*6)*0.02*e; }
+      if(p>=1) naechstesFoto(); }
+    else if(anim.art==='behalten'){ glass=e; sweep=e; alpha=1;
+      for(let k=0;k<NN;k++){ px[k]+=(rx[k]-px[k])*0.4; py[k]+=(ry[k]-py[k])*0.4; pz[k]*=0.7; }
+      if(p>0.6){ const q=(p-0.6)/0.4; for(let k=0;k<NN;k++) px[k]+=(HW*2.5)*0.06*q; }
+      if(p>=1) naechstesFoto(); }
+    else if(anim.art==='rueck'){ del=0; glass=0; alpha=1; if(p>=1) anim=null; }
+  } else { glass+=(0-glass)*0.2; del+=(0-del)*0.2; }
+  const sub=Math.max(1,FIX.substufen|0); for(let s=0;s<sub;s++) simSchritt();
   baueMesh(atmenZ);
-  gl.bindBuffer(gl.ARRAY_BUFFER, vboPos); gl.bufferData(gl.ARRAY_BUFFER, posBuf, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vboPos); gl.bufferData(gl.ARRAY_BUFFER,posBuf,gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, vboNrm); gl.bufferData(gl.ARRAY_BUFFER, nrmBuf, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vboNrm); gl.bufferData(gl.ARRAY_BUFFER,nrmBuf,gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(loc.aNormal); gl.vertexAttribPointer(loc.aNormal,3,gl.FLOAT,false,0,0);
-
-  tiltX += (zielTiltX-tiltX)*0.08; tiltY += (zielTiltY-tiltY)*0.08;
-  const model = multm(rotY(tiltY), rotX(tiltX));
-  const mvp = multm(proj, multm(translate(0,0,-camDist), model));
-
+  tiltX+=(zielTiltX-tiltX)*0.08; tiltY+=(zielTiltY-tiltY)*0.08;
+  const mvp=multm(proj,multm(translate(0,0,-camDist),multm(rotY(tiltY),rotX(tiltX))));
   gl.clearColor(0.043,0.129,0.153,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.uniformMatrix4fv(loc.uMVP,false,mvp);
   gl.uniform1i(loc.uTex,0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,tex);
   gl.uniform1f(loc.uGlass,glass); gl.uniform1f(loc.uDelete,del); gl.uniform1f(loc.uSweep,sweep); gl.uniform1f(loc.uAlpha,alpha);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
-  gl.drawElements(gl.TRIANGLES, idxArr.length, gl.UNSIGNED_SHORT, 0);
-
-  zeichneOverlay(t);
-
-  fpsAkk+=dt; fpsN++;
-  if(fpsAkk>=0.5){ fpsAnzeige=Math.round(fpsN/fpsAkk); fpsAkk=0; fpsN=0;
-    document.getElementById('status').textContent = `Foto ${fotoNr+1} · behalten: ${stapel} · ~${fpsAnzeige} fps`;
-  }
-  requestAnimationFrame(rahmen);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ebo); gl.drawElements(gl.TRIANGLES,idxArr.length,gl.UNSIGNED_SHORT,0);
+  zeichneOverlay();
+}
+function zeichneOverlay(){ ox.clearRect(0,0,ov.width,ov.height); const dpr=Math.min(window.devicePixelRatio||1,3);
+  if(zustand===Z.GRIFF&&griffK>=0){ const dehn=Math.abs(griffZielX)/HW;
+    if(dehn>0.12){ const anz=7; for(let f=0;f<anz;f++){ if(dehn>(0.3+f*0.08))continue;
+      ox.strokeStyle=`rgba(233,227,216,${0.4-dehn*0.2})`; ox.lineWidth=Math.max(0.6,(2.4-dehn*1.6))*dpr;
+      const sx=(0.5+(griffZielX/HW)*0.22)*ov.width+(f-anz/2)*8*dpr, sy=ov.height*0.5;
+      ox.beginPath(); ox.moveTo(sx,sy); ox.quadraticCurveTo(sx-(griffZielX>0?30:-30)*dpr,sy+40*dpr,sx,sy+92*dpr); ox.stroke(); } } }
 }
 
-/* ----------------------------- Overlay (2D) ------------------------------- */
-function zeichneOverlay(t){
-  ox.clearRect(0,0,ov.width,ov.height);
-  const dpr = Math.min(window.devicePixelRatio||1,3);
-  if(stapel>0){
-    const n=Math.min(stapel,6);
-    for(let s=0;s<n;s++){
-      ox.fillStyle=`rgba(111,195,161,${0.10+0.03*s})`;
-      ox.fillRect(ov.width-18*dpr-s*5*dpr, ov.height*0.42+s*6*dpr, 10*dpr, 70*dpr);
-    }
-  }
-  if(zustand===ZUSTAND.GRIFF && griffK>=0){
-    const dehnung = Math.abs(griffZielX)/HW;
-    if(dehnung>0.12){
-      const anz = 7;
-      for(let f=0;f<anz;f++){
-        if(dehnung > (0.3 + f*0.08)) continue;   // obere Faeden reissen zuerst
-        ox.strokeStyle=`rgba(233,227,216,${0.4 - dehnung*0.2})`;
-        ox.lineWidth = Math.max(0.6, (2.4 - dehnung*1.6))*dpr;
-        const sx = (0.5 + (griffZielX/HW)*0.22)*ov.width + (f-anz/2)*8*dpr;
-        const sy = ov.height*0.5;
-        ox.beginPath(); ox.moveTo(sx, sy);
-        ox.quadraticCurveTo(sx- (griffZielX>0?30:-30)*dpr, sy+40*dpr, sx, sy+92*dpr);
-        ox.stroke();
-      }
-    }
-  }
-}
-
-/* ----------------------------- Kanten-/Knopf-Farben ----------------------- */
-function aktualisiereKantenFarbe(){
-  const a = griffZielX/(GEFUEHL.schwelle*HW*2);
-  if(a<-0.6) setzeKantenFarbe(-1); else if(a>0.6) setzeKantenFarbe(1); else setzeKantenFarbe(0);
-}
+/* ----------------------------- Kanten-Farben ----------------------------- */
+function kante(){ const a=griffZielX/(FIX.schwelle*HW*2); setzeKante(a<-0.6?-1:a>0.6?1:0); }
 let letzteKante=0;
-function setzeKantenFarbe(v){
-  if(v!==letzteKante && v!==0) vibr(6);
-  letzteKante=v;
-  document.getElementById('tasteLoeschen').style.borderColor = v<0 ? 'var(--kupfer)' : 'rgba(201,138,91,.5)';
-  document.getElementById('tasteBehalten').style.borderColor = v>0 ? 'var(--jade)' : 'rgba(111,195,161,.5)';
-}
+function setzeKante(v){ if(v!==letzteKante&&v!==0) vibr(6); letzteKante=v;
+  document.getElementById('tasteLoeschen').style.borderColor = v<0?'var(--kupfer)':'rgba(201,138,91,.5)';
+  document.getElementById('tasteBehalten').style.borderColor = v>0?'var(--jade)':'rgba(111,195,161,.5)'; }
 
-/* ----------------------------- Rueckgaengig-Knopf (nur Loeschen, 2s) ------ */
-const rueckEl = document.getElementById('rueck');
-let rueckTimer=null;
-function zeigeRueckKnopfLoesch(){
-  clearTimeout(rueckTimer);
-  rueckEl.style.display='flex';
-  rueckEl.classList.remove('raus','rein');
-  void rueckEl.offsetWidth;            // Reflow erzwingen, damit die Animation neu startet
-  rueckEl.classList.add('rein');
-  rueckTimer=setTimeout(versteckeRueckKnopfAnimiert, 1500);   // etwas kuerzer sichtbar
-}
-function versteckeRueckKnopfAnimiert(){
-  clearTimeout(rueckTimer);
-  if(rueckEl.style.display==='none') return;
+/* ----------------------------- Rückgängig-Knopf ----------------------------- */
+const rueckEl=document.getElementById('rueck'); let rueckTimer=null;
+function zeigeRueck(){ clearTimeout(rueckTimer); rueckEl.style.display='flex'; rueckEl.classList.remove('raus','rein');
+  void rueckEl.offsetWidth; rueckEl.classList.add('rein'); rueckTimer=setTimeout(versteckeRueck,1500); }
+function versteckeRueck(){ clearTimeout(rueckTimer); if(rueckEl.style.display==='none')return;
   rueckEl.classList.remove('rein'); rueckEl.classList.add('raus');
-  setTimeout(()=>{ if(rueckEl.classList.contains('raus')){ rueckEl.style.display='none'; rueckEl.classList.remove('raus'); } }, 320);
+  setTimeout(()=>{ if(rueckEl.classList.contains('raus')){ rueckEl.style.display='none'; rueckEl.classList.remove('raus'); } },320); }
+rueckEl.addEventListener('click',()=>{ vibr(12); starteRueckgaengig(); versteckeRueck(); });
+
+/* ----------------------------- Fertig-Overlay ----------------------------- */
+function zeigeFertig(){ zustand=Z.RUHE; anim=null;
+  const f=document.getElementById('fertig'), pb=document.getElementById('fertigPapier');
+  if(delCount>0){ pb.style.display='block'; pb.textContent=delCount+' Fotos in den Papierkorb'; } else pb.style.display='none';
+  f.classList.add('an'); }
+document.getElementById('fertigPapier').addEventListener('click',()=>{ delCount=0; setHeader(); gehe('menu'); });
+
+/* ----------------------------- Navigation ----------------------------- */
+function gehe(ziel){
+  document.getElementById('fertig').classList.remove('an');
+  document.body.dataset.screen=ziel;              // ZUERST sichtbar schalten (CSS positioniert #glwrap)
+  if(ziel!=='menu') passeGroesse();               // synchron: Canvas-Groesse + proj stehen vor dem naechsten Frame
 }
+document.querySelectorAll('[data-ziel]').forEach(el=> el.addEventListener('click',()=> gehe(el.dataset.ziel)));
+document.getElementById('effekteKnopf').addEventListener('click',()=> gehe('effekte'));
+document.getElementById('tasteLoeschen').addEventListener('click',()=>{ if(zustand!==Z.ENTSCHEIDET) starteEntscheidung('loeschen'); });
+document.getElementById('tasteBehalten').addEventListener('click',()=>{ if(zustand!==Z.ENTSCHEIDET) starteEntscheidung('behalten'); });
 
-/* ----------------------------- UI-Verdrahtung ----------------------------- */
-rueckEl.addEventListener('click', ()=>{ vibr(12); starteRueckgaengig(); versteckeRueckKnopfAnimiert(); });
-document.getElementById('tasteLoeschen').addEventListener('click', ()=>{ if(zustand!==ZUSTAND.ENTSCHEIDET) starteEntscheidung('loeschen'); });
-document.getElementById('tasteBehalten').addEventListener('click', ()=>{ if(zustand!==ZUSTAND.ENTSCHEIDET) starteEntscheidung('behalten'); });
+/* ----------------------------- Menü-Karten ----------------------------- */
+const zeitraeume=[['Letzte Woche','jade'],['Dieser Monat','kupfer'],['Dieses Jahr','jade'],['Ältere Schätze','kupfer'],['Alle Fotos','jade']];
+function baueKarten(){ const el=document.getElementById('karten'); el.innerHTML='';
+  const gesamt = eigeneFotos ? deck.length : 128;   // Beispiel-Deck: dekorative Zahlen; eigene Fotos: echte Anzahl
+  const zahlen = { 'Letzte Woche':Math.round(gesamt*0.06),'Dieser Monat':Math.round(gesamt*0.18),'Dieses Jahr':Math.round(gesamt*0.55),'Ältere Schätze':Math.round(gesamt*0.45),'Alle Fotos':gesamt };
+  zeitraeume.forEach(([name,farbe])=>{ const d=document.createElement('div'); d.className='karte '+farbe;
+    d.innerHTML=`<div class="links"><div class="punkt"></div><div><div class="name">${name}</div><div class="zahl">${zahlen[name]} Fotos</div></div></div><div class="pfeil">›</div>`;
+    d.addEventListener('click',()=>{ document.getElementById('wischZr').textContent=name; starteDeck(); gehe('wisch'); });
+    el.appendChild(d); }); }
+function starteDeck(){ fotoNr=0; stapel=0; delCount=0; verlauf=[]; glass=0;del=0;alpha=1; zustand=Z.RUHE; anim=null;
+  setzeRuhe(); for(let k=0;k<NN;k++){ pz[k]=-0.6; qz[k]=-0.6; } zeigeFoto(0); setHeader(); }
+baueKarten();
 
-const reglerDef = [
-  ['steifigkeit',0,1,0.01],['daempfung',0,0.4,0.01],['rueckstellkraft',0,0.2,0.005],
-  ['rueckstellSteigend',0,3,0.1],['woelbung',0,1,0.02],['woelbRadius',0.1,0.8,0.02],
-  ['schwelle',0.1,0.6,0.01],['flinkSchwelle',0.5,4,0.1],['atmen',0,0.05,0.002],
-  ['neigung',0,10,0.5],['loeschDauer',200,900,10],['behaltDauer',200,900,10],['substufen',2,10,1]
-];
-const reglerListe=document.getElementById('reglerListe');
-reglerDef.forEach(([key,min,max,step])=>{
-  const row=document.createElement('div'); row.className='regler';
-  row.innerHTML=`<label>${key}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${GEFUEHL[key]}"><span class="wert"></span>`;
-  const inp=row.querySelector('input'), span=row.querySelector('.wert');
-  span.textContent=GEFUEHL[key];
-  inp.addEventListener('input',()=>{ GEFUEHL[key]=parseFloat(inp.value); span.textContent=inp.value; });
-  reglerListe.appendChild(row);
-});
-const werteEl=document.getElementById('werte');
-document.getElementById('werteKnopf').addEventListener('click',()=> werteEl.classList.toggle('zeigen'));
-document.getElementById('werteZu').addEventListener('click',()=> werteEl.classList.remove('zeigen'));
-document.getElementById('werteReset').addEventListener('click',()=>{
-  GEFUEHL=Object.assign({},GEFUEHL_STANDARD);
-  reglerListe.querySelectorAll('.regler').forEach((r,i)=>{ const k=reglerDef[i][0];
-    r.querySelector('input').value=GEFUEHL[k]; r.querySelector('.wert').textContent=GEFUEHL[k]; });
-});
-// Titel-Schrift live waehlen (die gewaehlte wird spaeter nativ gebuendelt)
-document.getElementById('schriftwahl').addEventListener('click', ev=>{
-  const b=ev.target.closest('button'); if(!b) return;
-  document.documentElement.style.setProperty('--titel-font', '"'+b.dataset.font+'"');
-  document.querySelectorAll('#schriftwahl button').forEach(x=>x.classList.toggle('aktiv', x===b));
+/* ----------------------------- Foto-Upload ----------------------------- */
+const fileInput=document.getElementById('fileInput');
+document.getElementById('ladeKnopf').addEventListener('click',()=> fileInput.click());
+fileInput.addEventListener('change',()=>{ const files=[...fileInput.files]; if(!files.length)return;
+  let geladen=0; const neu=[];
+  files.forEach(f=>{ const img=new Image(); img.onload=()=>{ neu.push(img); if(++geladen===files.length){
+    deck=neu.length?neu:deck; eigeneFotos=neu.length>0; baueKarten();
+    document.getElementById('ladeHinweis').textContent=deck.length+' Foto(s) geladen — im Menü einen Zeitraum wählen und loswischen.';
+  }}; img.onerror=()=>{ if(++geladen===files.length){ deck=neu.length?neu:deck; eigeneFotos=neu.length>0; baueKarten(); } }; img.src=URL.createObjectURL(f); });
 });
 
-/* ----------------------------- Start -------------------------------------- */
-for(let k=0;k<N;k++){ pz[k]=-0.6; qz[k]=-0.6; }
-zeigeFoto(0);
+/* ----------------------------- Effekte-Regler (die 3 echten) ----------------------------- */
+const reglerDef=[ ['weichheit','Weichheit'], ['tempo','Tempo'], ['woelbung','Wölbung'] ];
+const reglerEl=document.getElementById('regler');
+function baueRegler(){ reglerEl.innerHTML=''; reglerDef.forEach(([key,name])=>{
+  const row=document.createElement('div'); row.className='reglerZeile';
+  row.innerHTML=`<div class="reglerKopf"><span class="nm">${name}</span><span class="pz">${Math.round(EFFEKT[key]*100)}%</span></div>
+    <input type="range" min="0" max="1" step="0.01" value="${EFFEKT[key]}">`;
+  const inp=row.querySelector('input'), pz=row.querySelector('.pz');
+  inp.addEventListener('input',()=>{ EFFEKT[key]=parseFloat(inp.value); pz.textContent=Math.round(EFFEKT[key]*100)+'%'; });
+  reglerEl.appendChild(row); }); }
+baueRegler();
+document.getElementById('effReset').addEventListener('click',()=>{ EFFEKT=Object.assign({},EFFEKT_STANDARD); baueRegler(); });
+
+/* ----------------------------- Start ----------------------------- */
+starteDeck();
+// Deep-Link: #wisch / #effekte / #menu direkt oeffnen (praktisch fuer Screenshots)
+(function(){ const h=(location.hash||'').replace('#',''); if(h==='wisch'||h==='effekte') gehe(h); })();
 requestAnimationFrame(rahmen);
 </script>
 </body>

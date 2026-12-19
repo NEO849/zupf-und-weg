@@ -21,8 +21,8 @@ android {
         applicationId = "com.f3datasolutions.zupfundweg"
         minSdk = 30          // Android 11
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 7
+        versionName = "1.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

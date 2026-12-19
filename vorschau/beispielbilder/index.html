@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zupf &amp; Weg — Beispielbilder zum Download</title>
+<style>
+  :root{ --tintenpetrol:#0B2127; --petrol2:#0C2228; --petrol3:#143741;
+    --nebelweiss:#E9E3D8; --jade:#6FC3A1; --kupfer:#C98A5B; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{ margin:0; min-height:100vh; background:radial-gradient(120% 80% at 50% 0%, #143741 0%, #0C2228 45%, #0B2127 100%);
+    color:var(--nebelweiss); font-family:Manrope,Inter,system-ui,sans-serif;
+    padding:calc(env(safe-area-inset-top,0) + 28px) 18px 48px; }
+  h1{ font-family:Quicksand,sans-serif; font-weight:600; letter-spacing:.3px; font-size:26px; text-align:center; margin:0 0 4px; }
+  .unter{ text-align:center; opacity:.6; font-size:14px; margin:0 auto 24px; max-width:460px; line-height:1.45; }
+  .gitter{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; max-width:760px; margin:0 auto; }
+  .karte{ background:rgba(20,55,65,.4); border:1px solid rgba(111,195,161,.18); border-radius:16px; overflow:hidden;
+    box-shadow:0 10px 24px rgba(0,0,0,.35); }
+  .karte img{ display:block; width:100%; aspect-ratio:3/4; object-fit:cover; background:#0b2127; }
+  .karte .fuss{ padding:11px 13px; }
+  .karte .nm{ font-size:13px; font-weight:700; }
+  .karte a.dl{ display:flex; align-items:center; justify-content:center; gap:7px; margin-top:9px; text-decoration:none;
+    height:40px; border-radius:11px; color:var(--jade); font-size:13px; font-weight:800; letter-spacing:.2px;
+    background:linear-gradient(180deg, rgba(111,195,161,.22), rgba(111,195,161,.06));
+    border:1px solid rgba(111,195,161,.55); box-shadow:inset 0 1px 0 rgba(255,255,255,.1); }
+  .karte a.dl:active{ transform:translateY(1px); }
+  .hinweis{ max-width:620px; margin:28px auto 0; padding:14px 16px; border-radius:14px;
+    background:rgba(201,138,91,.1); border:1px solid rgba(201,138,91,.35); font-size:13px; line-height:1.5; opacity:.9; }
+  .zurueck{ display:block; text-align:center; margin:22px auto 0; color:var(--jade); text-decoration:none; font-size:14px; font-weight:700; }
+</style></head>
+<body>
+  <h1>Beispielbilder</h1>
+  <p class="unter">Die fünf Szenen aus der Wisch-Vorschau — zum Speichern und für Screenshots. Auf dem iPhone: Bild antippen &amp; halten → „Sichern" / oder den Download-Knopf.</p>
+  <div class="gitter" id="gitter"></div>
+  <div class="hinweis"><b>Tipp fürs Handy:</b> Mit dem grünen Knopf lädt der Browser das Bild herunter; alternativ das Bild lange antippen und „Zu Fotos hinzufügen". So kannst du dieselben Bilder auch in die echte App laden, um die Effekte an identischem Material zu zeigen.</div>
+  <a class="zurueck" href="../?v=6">‹ zurück zur Vorschau</a>
+<script>
+  const bilder=[
+    ['beispiel-1-sonnenuntergang.png','Sonnenuntergang'],
+    ['beispiel-2-meer-am-abend.png','Meer am Abend'],
+    ['beispiel-3-morgenrot.png','Morgenrot'],
+    ['beispiel-4-goldenes-feld.png','Goldenes Feld'],
+    ['beispiel-5-sternennacht.png','Sternennacht'],
+  ];
+  const g=document.getElementById('gitter');
+  bilder.forEach(([datei,name])=>{
+    const k=document.createElement('div'); k.className='karte';
+    k.innerHTML=`<img src="${datei}" alt="${name}" loading="lazy">
+      <div class="fuss"><div class="nm">${name}</div>
+      <a class="dl" href="${datei}" download>↓ Speichern</a></div>`;
+    g.appendChild(k);
+  });
+</script>
+</body></html>

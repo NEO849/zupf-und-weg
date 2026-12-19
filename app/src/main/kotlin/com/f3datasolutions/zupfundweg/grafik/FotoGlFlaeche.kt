@@ -61,12 +61,11 @@ class FotoGlFlaeche(
     // --- Vorlade-Cache ---
     private val cache = object : LinkedHashMap<Int, Bitmap>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean {
-            if (size <= 4) return false
-            // Das aelteste (nie das aktuelle - das ist zuletzt genutzt) sofort freigeben
-            // statt dem GC zu ueberlassen -> weniger Speicher-Spitzen beim schnellen Wischen.
-            val bm = eldest.value
-            if (!bm.isRecycled) bm.recycle()
-            return true
+            // Verdraengung ja (haelt den Speicher begrenzt), aber NIEMALS recycle(): der
+            // GL-Renderer liest das Bitmap beim Bildwechsel noch (holeFuerRenderer -> ladeTextur).
+            // Selbst freigegeben = recycelt = schwarzes Bild ab dem 5. Foto (v1.4-Regression).
+            // Der GC gibt verdraengte Bitmaps sicher frei, sobald sie wirklich niemand mehr haelt.
+            return size > 6
         }
     }
     private val imGange = ConcurrentHashMap.newKeySet<Int>()
@@ -152,7 +151,7 @@ class FotoGlFlaeche(
                 imGange.remove(index)
                 if (bm != null) {
                     synchronized(cache) { cache[index] = bm }
-                    if (index == aktuellerIndex) queueEvent { renderer.setzeNeuesBitmap(bm) }
+                    if (index == aktuellerIndex) queueEvent { renderer.setzeNeuesBitmap(bm, index) }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -165,8 +164,11 @@ class FotoGlFlaeche(
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (width == 0 || height == 0) return true
-        val nx = e.x / width * 2f - 1f
-        val ny = 1f - e.y / height * 2f
+        // Auf [-1,1] begrenzen: ein Fling ueber den Bildschirmrand liefert sonst Koordinaten
+        // weit ausserhalb der Membran -> die super-lineare Rueckstellkraft kann ueberschiessen
+        // und das Gitter fuer einen Frame "explodieren" lassen.
+        val nx = (e.x / width * 2f - 1f).coerceIn(-1f, 1f)
+        val ny = (1f - e.y / height * 2f).coerceIn(-1f, 1f)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> queueEvent { renderer.beruehreStart(nx, ny) }
             MotionEvent.ACTION_MOVE -> queueEvent { renderer.beruehreBewegt(nx, ny) }

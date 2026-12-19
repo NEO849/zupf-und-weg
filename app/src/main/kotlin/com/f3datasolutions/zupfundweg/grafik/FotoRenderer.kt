@@ -80,7 +80,12 @@ class FotoRenderer(
     private val hw = GefuehlsWerte.HALB_BREITE
     private val hh = GefuehlsWerte.HALB_HOEHE
 
-    fun setzeNeuesBitmap(bm: Bitmap) { pendingBitmap = bm }
+    // pendingIndex schliesst das Enqueue-vs-Advance-Rennen (G1): ein nachziehender Push fuer
+    // Foto N, der erst ankommt, nachdem schon auf N+1 gewischt wurde, wird verworfen statt die
+    // veraltete (falsche) Textur hochzuladen. -1 = bedingungslos laden (Init/Platzhalter).
+    // Nur GL-Thread (setze via queueEvent, Pruefung in onDrawFrame) -> kein volatile noetig.
+    private var pendingIndex = -1
+    fun setzeNeuesBitmap(bm: Bitmap, index: Int) { pendingBitmap = bm; pendingIndex = index }
 
     // ---------------- GL-Lebenszyklus ----------------
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -138,7 +143,9 @@ class FotoRenderer(
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        pendingBitmap?.let { ladeTextur(it); pendingBitmap = null }
+        // Nur hochladen, wenn der Push noch zum aktuell angezeigten Foto gehoert (G1):
+        // ein veralteter Push wird verworfen, die korrekte Textur haelt der Pull-Pfad/naechstesFoto.
+        pendingBitmap?.let { if (pendingIndex < 0 || pendingIndex == fotoNr) ladeTextur(it); pendingBitmap = null }
         val t = SystemClock.uptimeMillis()
         val atmenZ = GefuehlsWerte.ATMEN * sin(t * 0.0016f)
 

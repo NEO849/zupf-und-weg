@@ -7,6 +7,9 @@
          darunter der klassische Speicher-Lesezugriff. Schreiben/Loeschen laeuft
          ausschliesslich ueber den System-Papierkorb (MediaStore-Trash, widerrufbar). -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Ab Android 14: "nur ausgewaehlte Fotos" (Teil-Zugriff) soll als Zugriff zaehlen,
+         sonst Sackgasse trotz erteilter Auswahl. Auf A13 ohne Wirkung. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

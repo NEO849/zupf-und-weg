@@ -2,6 +2,7 @@ package com.f3datasolutions.zupfundweg.dienste
 
 import android.content.Context
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Merkt sich dauerhaft (ueber SharedPreferences), welche Fotos die Nutzerin bereits
@@ -15,6 +16,7 @@ import java.util.concurrent.Executors
 class FortschrittSpeicher(context: Context) {
     private val prefs = context.getSharedPreferences("zupf_fortschritt", Context.MODE_PRIVATE)
     private val schreiber = Executors.newSingleThreadExecutor()   // serielles Schreiben, nie auf dem UI-Thread
+    private val geplant = AtomicBoolean(false)                    // haelt max. EINEN Schreibvorgang in der Queue
     private val behalten = ladeSet(KEY_BEHALTEN)
     private val papierkorb = ladeSet(KEY_PAPIERKORB)
 
@@ -22,18 +24,22 @@ class FortschrittSpeicher(context: Context) {
         (prefs.getStringSet(key, emptySet()) ?: emptySet())
             .mapNotNull { it.toLongOrNull() }.toMutableSet()
 
-    // Aufrufer haelt den @Synchronized-Monitor: hier nur eine SCHNELLE Long-Kopie ziehen,
-    // die teure String-Serialisierung + der Disk-Write laufen im Hintergrund. So bleibt
-    // jeder Wisch ruckelfrei, auch wenn die "behalten"-Menge auf Tausende waechst.
+    // Coalescing statt Schreiben-pro-Wisch: bei schnellem Durchwischen (tausende Fotos) wuerde
+    // ein voller Set-Rewrite je Entscheidung quadratisch wachsen und die Queue stauen. Stattdessen
+    // genau EINEN Flush einplanen; weitere Entscheidungen reihen keinen zweiten ein, sondern werden
+    // vom laufenden Flush beim Ausfuehren mitgenommen. Aufrufer haelt @Synchronized(this).
     private fun speichere() {
-        val b = HashSet(behalten)
-        val p = HashSet(papierkorb)
-        schreiber.execute {
-            prefs.edit()
-                .putStringSet(KEY_BEHALTEN, b.mapTo(HashSet(b.size)) { it.toString() })
-                .putStringSet(KEY_PAPIERKORB, p.mapTo(HashSet(p.size)) { it.toString() })
-                .apply()
+        if (geplant.compareAndSet(false, true)) schreiber.execute { flush() }
+    }
+
+    private fun flush() {
+        geplant.set(false)   // ZUERST freigeben: jede danach eintreffende Entscheidung plant einen frischen Flush
+        val b: HashSet<String>; val p: HashSet<String>
+        synchronized(this) {  // konsistenter Snapshot des NEUESTEN Stands
+            b = behalten.mapTo(HashSet(behalten.size)) { it.toString() }
+            p = papierkorb.mapTo(HashSet(papierkorb.size)) { it.toString() }
         }
+        prefs.edit().putStringSet(KEY_BEHALTEN, b).putStringSet(KEY_PAPIERKORB, p).apply()
     }
 
     @Synchronized fun istErledigt(id: Long): Boolean = id in behalten || id in papierkorb

@@ -82,6 +82,20 @@ class HauptAktivitaet : ComponentActivity() {
 
 private enum class Schirm { MENUE, WISCH, EFFEKTE }
 
+// Bild-Zugriff vorhanden? Ab A14 zaehlt auch der Teil-Zugriff ("nur ausgewaehlte Fotos",
+// READ_MEDIA_VISUAL_USER_SELECTED) als Zugriff - sonst Sackgasse trotz erteilter Auswahl.
+// Auf A13 (Zielgeraet) existiert diese Permission nicht -> Pruefung liefert dort nur denied, harmlos.
+private fun hatMedienZugriff(ctx: Context): Boolean {
+    fun erteilt(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
+    return when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+            erteilt(Manifest.permission.READ_MEDIA_IMAGES) ||
+                erteilt(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> erteilt(Manifest.permission.READ_MEDIA_IMAGES)
+        else -> erteilt(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+}
+
 @Composable
 private fun App() {
     val ctx = LocalContext.current
@@ -89,12 +103,12 @@ private fun App() {
         Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
 
     var hatZugriff by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(ctx, berechtigung) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(hatMedienZugriff(ctx))
     }
     val prefs = remember { ctx.getSharedPreferences("zupf_berecht", Context.MODE_PRIVATE) }
     var schonGefragt by remember { mutableStateOf(prefs.getBoolean("je_gefragt", false)) }
-    val fragLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        hatZugriff = ok; schonGefragt = true
+    val fragLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+        hatZugriff = hatMedienZugriff(ctx); schonGefragt = true   // Teil-Zugriff zaehlt mit (A14+)
     }
 
     // Beim Zurueckkommen (z. B. aus den System-Einstellungen) die Berechtigung neu pruefen,
@@ -103,7 +117,7 @@ private fun App() {
     DisposableEffect(lebenszyklus) {
         val beobachter = LifecycleEventObserver { _, ereignis ->
             if (ereignis == Lifecycle.Event.ON_RESUME) {
-                hatZugriff = ContextCompat.checkSelfPermission(ctx, berechtigung) == PackageManager.PERMISSION_GRANTED
+                hatZugriff = hatMedienZugriff(ctx)
             }
         }
         lebenszyklus.lifecycle.addObserver(beobachter)
