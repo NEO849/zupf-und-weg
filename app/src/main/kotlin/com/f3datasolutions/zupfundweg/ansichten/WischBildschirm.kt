@@ -1,6 +1,8 @@
 package com.f3datasolutions.zupfundweg.ansichten
 
+import android.content.ContentUris
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,6 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +45,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.f3datasolutions.zupfundweg.dienste.FortschrittSpeicher
 import com.f3datasolutions.zupfundweg.dienste.FotoGalerie
 import com.f3datasolutions.zupfundweg.dienste.Zeitraum
 import com.f3datasolutions.zupfundweg.grafik.FotoGlFlaeche
@@ -65,19 +69,21 @@ private val Kupfer = Color(0xFFC98A5B)
 fun WischBildschirm(
     zeitraum: Zeitraum,
     fotos: List<FotoGalerie.Eintrag>,
+    speicher: FortschrittSpeicher,
+    onFortschritt: () -> Unit,
     onZurueck: () -> Unit,
     onLoeschen: (List<Uri>, (Boolean) -> Unit) -> Unit
 ) {
     val ctx = LocalContext.current
     val resolver = ctx.contentResolver
     val flaeche = remember(fotos) {
-        FotoGlFlaeche(ctx, fotos.size, fotos.map { it.uri }) { i ->
+        FotoGlFlaeche(ctx, fotos.size, fotos.map { it.uri }, fotos.map { it.id }) { i ->
             FotoGalerie.dekodiere(resolver, fotos[i].uri, 1080)
         }
     }
 
     var behalten by remember { mutableIntStateOf(0) }
-    var vorgemerkt by remember { mutableIntStateOf(0) }
+    var vorgemerkt by remember(fotos) { mutableIntStateOf(speicher.papierkorbIds().size) }
     var fertig by remember { mutableStateOf(fotos.isEmpty()) }
     var rueckSichtbar by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -85,8 +91,18 @@ fun WischBildschirm(
 
     val lebenszyklus = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lebenszyklus, flaeche) {
-        flaeche.beiStatus = { b, v, _ -> behalten = b; vorgemerkt = v }
+        flaeche.beiStatus = { b, _ -> behalten = b }
         flaeche.beiFertig = { fertig = true }
+        flaeche.beiFotoEntschieden = { id, loeschen ->
+            if (loeschen) speicher.merkePapierkorb(id) else speicher.merkeBehalten(id)
+            vorgemerkt = speicher.papierkorbIds().size
+            onFortschritt()
+        }
+        flaeche.beiFotoWiderruf = { id ->
+            speicher.widerrufe(id)
+            vorgemerkt = speicher.papierkorbIds().size
+            onFortschritt()
+        }
         flaeche.beiEntscheidung = { loeschen ->
             if (loeschen) {
                 rueckSichtbar = true
@@ -108,15 +124,28 @@ fun WischBildschirm(
         onDispose {
             lebenszyklus.removeObserver(beobachter)
             versteckJob?.cancel()
+            // Callbacks loesen, damit eine noch in der Queue haengende GL-Meldung nicht mehr
+            // in bereits entsorgten Compose-State schreibt (defensiv, kein Crash-Pfad).
+            flaeche.beiStatus = null
+            flaeche.beiFertig = null
+            flaeche.beiEntscheidung = null
+            flaeche.beiFotoEntschieden = null
+            flaeche.beiFotoWiderruf = null
             flaeche.onPause()
             flaeche.freigeben()
         }
     }
 
     fun loescheVorgemerkte() {
-        val uris = flaeche.vorgemerkteUris()
-        if (uris.isEmpty()) return
-        onLoeschen(uris) { ok -> if (ok) flaeche.leereVormerkung() }
+        val idSnapshot = speicher.papierkorbIds()
+        if (idSnapshot.isEmpty()) return
+        // Ab Loesch-Start ist der 1,5-s-Rueckgaengig-Knopf veraltet (das Foto wandert in den
+        // System-Papierkorb) -> ausblenden und Timer abbrechen, damit kein In-App-Undo darauf zeigt.
+        rueckSichtbar = false
+        versteckJob?.cancel()
+        val basis = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val uris = idSnapshot.map { ContentUris.withAppendedId(basis, it) }
+        onLoeschen(uris) { ok -> if (ok) vorgemerkt = speicher.papierkorbIds().size }
     }
 
     Box(
@@ -159,7 +188,7 @@ fun WischBildschirm(
                         .clickable { loescheVorgemerkte() }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text("$vorgemerkt löschen", color = Kupfer, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("$vorgemerkt zum Löschen", color = Kupfer, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -232,7 +261,10 @@ private fun FertigOverlay(vorgemerkt: Int, onLoeschen: () -> Unit, onZurueck: ()
     Box(
         Modifier
             .fillMaxSize()
-            .background(Tintenpetrol.copy(alpha = 0.82f)),
+            .background(Tintenpetrol.copy(alpha = 0.82f))
+            // Overlay schluckt alle Taps (ohne Ripple), sonst fallen sie auf die Tasten/GL-Flaeche
+            // darunter durch und loesen Entscheidungen hinter dem Deck-Ende aus.
+            .clickable(remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {

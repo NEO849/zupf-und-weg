@@ -34,6 +34,7 @@ class FotoGlFlaeche(
     context: Context,
     private val anzahlFotos: Int,
     private val uris: List<Uri>?,
+    private val ids: List<Long>? = null,
     private val dekodiere: (Int) -> Bitmap?
 ) : GLSurfaceView(context), SensorEventListener {
 
@@ -48,15 +49,25 @@ class FotoGlFlaeche(
     private val neigungRad = GefuehlsWerte.NEIGUNG_GRAD * Math.PI.toFloat() / 180f
 
     // Rueckmeldungen an die Compose-Oberflaeche.
-    var beiStatus: ((behalten: Int, vorgemerkt: Int, index: Int) -> Unit)? = null
+    var beiStatus: ((behalten: Int, index: Int) -> Unit)? = null
     var beiEntscheidung: ((loeschen: Boolean) -> Unit)? = null
     var beiFertig: (() -> Unit)? = null
+    // Pro entschiedenem/rueckgaengig gemachtem Foto - fuer den dauerhaften Fortschritt-Speicher.
+    var beiFotoEntschieden: ((id: Long, loeschen: Boolean) -> Unit)? = null
+    var beiFotoWiderruf: ((id: Long) -> Unit)? = null
 
     private val renderer: FotoRenderer
 
     // --- Vorlade-Cache ---
     private val cache = object : LinkedHashMap<Int, Bitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>) = size > 6
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean {
+            if (size <= 4) return false
+            // Das aelteste (nie das aktuelle - das ist zuletzt genutzt) sofort freigeben
+            // statt dem GC zu ueberlassen -> weniger Speicher-Spitzen beim schnellen Wischen.
+            val bm = eldest.value
+            if (!bm.isRecycled) bm.recycle()
+            return true
+        }
     }
     private val imGange = ConcurrentHashMap.newKeySet<Int>()
     private val dekoder = Executors.newSingleThreadExecutor()
@@ -64,33 +75,42 @@ class FotoGlFlaeche(
     private val fertigBild = weichesBild(0xFF143b33.toInt(), 0xFF0B2127.toInt())
     @Volatile private var aktuellerIndex = 0
 
-    // --- Buchfuehrung ---
-    // WICHTIG: Der GL-Thread SCHREIBT (WischHoerer-Callbacks), der UI-Thread LIEST/LEERT
-    // (vorgemerkteUris/leereVormerkung). Alle Zugriffe laufen deshalb ueber buchSperre -
-    // sonst droht beim gleichzeitigen Wischen + "loeschen"-Tippen eine
-    // ConcurrentModificationException (Absturz genau im Loeschen-Moment).
+    // --- Buchfuehrung (Verlauf fuer Rueckgaengig + Behalten-Zaehler der laufenden Runde) ---
+    // Die dauerhafte Entscheidung (behalten/loeschen) je Foto haelt der FortschrittSpeicher
+    // aussen; hier bleibt nur der Sitzungs-Verlauf. buchSperre schuetzt den gemeinsamen
+    // Zugriff (GL-Thread-Callbacks) vor ConcurrentModification.
     private val buchSperre = Any()
     private val verlauf = ArrayDeque<Pair<Int, Boolean>>()   // (index, loeschen)
-    private val vorgemerkt = LinkedHashSet<Int>()
     private var behalten = 0
 
     init {
         setEGLContextClientVersion(3)
         val hoerer = object : WischHoerer {
             override fun aufEntscheidung(loeschen: Boolean, behaltenGesamt: Int) {
+                val idx: Int
                 synchronized(buchSperre) {
-                    verlauf.addLast(aktuellerIndex to loeschen)
-                    if (loeschen) vorgemerkt.add(aktuellerIndex) else behalten++
+                    idx = aktuellerIndex
+                    verlauf.addLast(idx to loeschen)
+                    if (!loeschen) behalten++
                 }
-                haupt.post { beiEntscheidung?.invoke(loeschen) }
+                val id = ids?.getOrNull(idx)
+                haupt.post {
+                    beiEntscheidung?.invoke(loeschen)
+                    if (id != null) beiFotoEntschieden?.invoke(id, loeschen)
+                }
                 meldeStatus()
             }
             override fun aufVibration(ms: Long) { vibration.tick(ms) }
             override fun aufRueckgaengig() {
+                var idx = -1
                 synchronized(buchSperre) {
-                    val letzte = verlauf.removeLastOrNull() ?: return
-                    if (letzte.second) vorgemerkt.remove(letzte.first) else behalten--
+                    val letzte = verlauf.removeLastOrNull()
+                    if (letzte != null) {
+                        if (!letzte.second) behalten--
+                        idx = letzte.first
+                    }
                 }
+                if (idx >= 0) ids?.getOrNull(idx)?.let { id -> haupt.post { beiFotoWiderruf?.invoke(id) } }
                 meldeStatus()
             }
             override fun aufFotoWechsel(fotoNr: Int) {
@@ -107,10 +127,10 @@ class FotoGlFlaeche(
     }
 
     private fun meldeStatus() {
-        val b: Int; val v: Int
-        synchronized(buchSperre) { b = behalten; v = vorgemerkt.size }
+        val b: Int
+        synchronized(buchSperre) { b = behalten }
         val i = aktuellerIndex
-        haupt.post { beiStatus?.invoke(b, v, i) }
+        haupt.post { beiStatus?.invoke(b, i) }
     }
 
     /** Vom GL-Thread aufgerufen: schnell, nie null. */
@@ -123,28 +143,22 @@ class FotoGlFlaeche(
 
     private fun prefetch(index: Int) {
         if (index < 0 || anzahlFotos in 0..index) return
+        if (dekoder.isShutdown) return               // nach freigeben() nichts mehr einplanen
         synchronized(cache) { if (cache.containsKey(index)) return }
         if (!imGange.add(index)) return
-        dekoder.execute {
-            val bm = try { dekodiere(index) } catch (_: Exception) { null }
-            imGange.remove(index)
-            if (bm != null) {
-                synchronized(cache) { cache[index] = bm }
-                if (index == aktuellerIndex) queueEvent { renderer.setzeNeuesBitmap(bm) }
+        try {
+            dekoder.execute {
+                val bm = try { dekodiere(index) } catch (_: Exception) { null }
+                imGange.remove(index)
+                if (bm != null) {
+                    synchronized(cache) { cache[index] = bm }
+                    if (index == aktuellerIndex) queueEvent { renderer.setzeNeuesBitmap(bm) }
+                }
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // Teardown-Rennen: Verlassen waehrend noch eine Animation einen Prefetch ausloest -> kein Crash
+            imGange.remove(index)
         }
-    }
-
-    /** URIs der zum Loeschen vorgemerkten Fotos (fuer den System-Papierkorb). */
-    fun vorgemerkteUris(): List<Uri> {
-        val u = uris ?: return emptyList()
-        val kopie = synchronized(buchSperre) { vorgemerkt.toList() }  // Snapshot unter Lock
-        return kopie.mapNotNull { u.getOrNull(it) }
-    }
-
-    fun leereVormerkung() {
-        synchronized(buchSperre) { vorgemerkt.clear() }
-        meldeStatus()
     }
 
     fun freigeben() { dekoder.shutdownNow() }

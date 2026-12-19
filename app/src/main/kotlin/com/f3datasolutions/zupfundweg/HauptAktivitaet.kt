@@ -2,6 +2,7 @@ package com.f3datasolutions.zupfundweg
 
 import android.Manifest
 import android.app.Activity
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,8 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,7 @@ import com.f3datasolutions.zupfundweg.ansichten.EffekteBildschirm
 import com.f3datasolutions.zupfundweg.ansichten.MenueBildschirm
 import com.f3datasolutions.zupfundweg.ansichten.WischBildschirm
 import com.f3datasolutions.zupfundweg.dienste.EffektEinstellungen
+import com.f3datasolutions.zupfundweg.dienste.FortschrittSpeicher
 import com.f3datasolutions.zupfundweg.dienste.FotoGalerie
 import com.f3datasolutions.zupfundweg.dienste.Zeitraum
 import kotlinx.coroutines.Dispatchers
@@ -105,37 +110,93 @@ private fun App() {
         onDispose { lebenszyklus.lifecycle.removeObserver(beobachter) }
     }
 
+    // Merkt dauerhaft, welche Fotos schon entschieden sind (behalten/loeschen). fortschrittVersion
+    // wird nach jeder Entscheidung/Loeschung erhoeht -> loest ein Neuzaehlen der Menue-Zahlen aus.
+    val speicher = remember { FortschrittSpeicher(ctx) }
+    var fortschrittVersion by remember { mutableIntStateOf(0) }
+
     var alle by remember { mutableStateOf<List<FotoGalerie.Eintrag>>(emptyList()) }
     var zaehlung by remember { mutableStateOf<Map<Zeitraum, Int>>(emptyMap()) }
     var geladen by remember { mutableStateOf(false) }
     val jetzt = remember { System.currentTimeMillis() }
     LaunchedEffect(hatZugriff) {
         if (hatZugriff) {
-            // Laden UND Zaehlen auf dem Hintergrund-Thread - nie auf dem UI-Thread,
-            // sonst ruckelt es bei sehr grossen Galerien beim Fertigladen.
+            // Laden auf dem Hintergrund-Thread - nie auf dem UI-Thread, sonst ruckelt es
+            // bei sehr grossen Galerien beim Fertigladen.
             val liste = withContext(Dispatchers.IO) { FotoGalerie.ladeAlle(ctx.contentResolver) }
-            val gezaehlt = withContext(Dispatchers.IO) { FotoGalerie.zaehle(liste, jetzt) }
-            alle = liste; zaehlung = gezaehlt; geladen = true
+            alle = liste; geladen = true
+        }
+    }
+    // Menue-Zahlen = NOCH NICHT entschiedene Fotos je Zeitraum (frisch nach jeder Runde).
+    LaunchedEffect(alle, fortschrittVersion) {
+        if (geladen) {
+            zaehlung = withContext(Dispatchers.IO) {
+                FotoGalerie.zaehle(alle.filterNot { speicher.istErledigt(it.id) }, jetzt)
+            }
         }
     }
 
+    // Grosse Loesch-Mengen koennen das Binder-Transaktionslimit (~1 MB) EINER createTrashRequest
+    // sprengen -> deshalb in Bloecken, je Block ein System-Dialog, Teilerfolge werden gezaehlt.
+    val loeschBlockGroesse = 500
     var nachLoeschen by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    var zuLoeschen by remember { mutableStateOf<List<Uri>>(emptyList()) }       // Block im aktuellen Dialog
+    var warteschlange by remember { mutableStateOf<List<Uri>>(emptyList()) }    // noch offene Bloecke
+    var irgendErfolg by remember { mutableStateOf(false) }
+    var starteNaechstenBlock: () -> Unit = {}
     val loeschLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
-        nachLoeschen?.invoke(res.resultCode == Activity.RESULT_OK)
-        nachLoeschen = null
+        val ok = res.resultCode == Activity.RESULT_OK
+        if (ok) {
+            val ids = zuLoeschen.mapNotNull { runCatching { ContentUris.parseId(it) }.getOrNull() }.toSet()
+            alle = alle.filterNot { it.id in ids }     // sind jetzt im System-Papierkorb -> aus der Liste
+            speicher.entferne(ids)                      // und aus der Buchfuehrung nehmen
+            fortschrittVersion++                        // Menue-Zahlen aktualisieren
+            irgendErfolg = true
+        }
+        zuLoeschen = emptyList()
+        if (ok && warteschlange.isNotEmpty()) {
+            starteNaechstenBlock()                      // naechsten Block zur Bestaetigung zeigen
+        } else {                                        // alle Bloecke durch ODER Nutzerin hat abgebrochen
+            warteschlange = emptyList()
+            nachLoeschen?.invoke(irgendErfolg)
+            nachLoeschen = null
+        }
+    }
+    starteNaechstenBlock = sb@{
+        val block = warteschlange.take(loeschBlockGroesse)
+        warteschlange = warteschlange.drop(block.size)
+        if (block.isEmpty()) {                          // nichts mehr offen -> abschliessen
+            nachLoeschen?.invoke(irgendErfolg); nachLoeschen = null
+            return@sb
+        }
+        zuLoeschen = block
+        try {
+            val pi = MediaStore.createTrashRequest(ctx.contentResolver, block, true)
+            loeschLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+        } catch (_: Exception) {                        // Block fehlgeschlagen -> ueberspringen, weiter
+            zuLoeschen = emptyList()
+            starteNaechstenBlock()
+        }
     }
     fun papierkorb(uris: List<Uri>, fertig: (Boolean) -> Unit) {
         if (nachLoeschen != null) return               // Reentrancy-Schutz: laeuft schon ein Dialog
         if (uris.isEmpty()) { fertig(false); return }
-        try {
-            val pi = MediaStore.createTrashRequest(ctx.contentResolver, uris, true)
-            nachLoeschen = fertig
-            loeschLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
-        } catch (_: Exception) { fertig(false) }
+        nachLoeschen = fertig
+        irgendErfolg = false
+        warteschlange = uris
+        starteNaechstenBlock()
     }
 
-    var schirm by remember { mutableStateOf(Schirm.MENUE) }
-    var zeitraum by remember { mutableStateOf(Zeitraum.ALLE) }
+    // rememberSaveable mit explizitem Saver (Enum-Name als String = garantiert bundle-faehig):
+    // Schirm/Zeitraum ueberleben auch Prozess-Tod (Speicherdruck im Hintergrund), nicht nur
+    // Rotation. Der Foto-Fortschritt haengt ohnehin am FortschrittSpeicher; hier geht es nur um
+    // die zuletzt gesehene Position. Fallback auf den Default, falls der Name mal nicht passt.
+    val schirmSaver = Saver<Schirm, String>(save = { it.name },
+        restore = { runCatching { Schirm.valueOf(it) }.getOrDefault(Schirm.MENUE) })
+    val zeitraumSaver = Saver<Zeitraum, String>(save = { it.name },
+        restore = { runCatching { Zeitraum.valueOf(it) }.getOrDefault(Zeitraum.ALLE) })
+    var schirm by rememberSaveable(stateSaver = schirmSaver) { mutableStateOf(Schirm.MENUE) }
+    var zeitraum by rememberSaveable(stateSaver = zeitraumSaver) { mutableStateOf(Zeitraum.ALLE) }
 
     if (!hatZugriff) {
         val activity = ctx as? Activity
@@ -170,10 +231,17 @@ private fun App() {
             onEffekte = { schirm = Schirm.EFFEKTE }
         )
         Schirm.WISCH -> {
-            val fotos = remember(zeitraum, alle) { FotoGalerie.filter(alle, zeitraum, jetzt) }
+            // Deck = Fotos im Zeitraum OHNE die bereits entschiedenen. Bewusst nur auf "zeitraum"
+            // gemerkt (nicht auf "alle"), damit das Loeschen mitten in der Runde das Deck nicht
+            // neu aufbaut; bei jedem Neu-Betreten wird frisch (ohne Erledigte) gefiltert.
+            val fotos = remember(zeitraum) {
+                FotoGalerie.filter(alle, zeitraum, jetzt).filterNot { speicher.istErledigt(it.id) }
+            }
             WischBildschirm(
                 zeitraum = zeitraum,
                 fotos = fotos,
+                speicher = speicher,
+                onFortschritt = { fortschrittVersion++ },
                 onZurueck = { schirm = Schirm.MENUE },
                 onLoeschen = { uris, cb -> papierkorb(uris, cb) }
             )

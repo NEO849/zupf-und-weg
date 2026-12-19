@@ -282,9 +282,16 @@ class FotoRenderer(
     }
 
     private fun ladeTextur(bm: Bitmap) {
+        // Nur 8-Bit-ARGB ist sicher uploadbar; alles andere zuerst konvertieren.
+        val sicher = if (!bm.isRecycled && bm.config == Bitmap.Config.ARGB_8888) bm
+            else try { bm.copy(Bitmap.Config.ARGB_8888, false) } catch (_: Throwable) { null } ?: return
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId[0])
-        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bm, 0)
-        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        try {
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, sicher, 0)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        } catch (_: Throwable) {
+            // Lieber die vorherige Textur behalten als schwarz werden oder abstuerzen.
+        }
     }
 
     private fun fb(size: Int): FloatBuffer =
@@ -300,6 +307,9 @@ class FotoRenderer(
         GLES30.glAttachShader(p, v); GLES30.glAttachShader(p, f); GLES30.glLinkProgram(p)
         val ok = IntArray(1); GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
         check(ok[0] != 0) { "Link: " + GLES30.glGetProgramInfoLog(p) }
+        // Nach dem Linken haelt das Programm seine Kopie - die Teilshader freigeben.
+        GLES30.glDetachShader(p, v); GLES30.glDetachShader(p, f)
+        GLES30.glDeleteShader(v); GLES30.glDeleteShader(f)
         return p
     }
 
