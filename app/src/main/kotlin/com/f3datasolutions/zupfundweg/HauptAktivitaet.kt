@@ -2,11 +2,14 @@ package com.f3datasolutions.zupfundweg
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,11 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.f3datasolutions.zupfundweg.ansichten.EffekteBildschirm
 import com.f3datasolutions.zupfundweg.ansichten.MenueBildschirm
 import com.f3datasolutions.zupfundweg.ansichten.WischBildschirm
@@ -78,18 +86,38 @@ private fun App() {
     var hatZugriff by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, berechtigung) == PackageManager.PERMISSION_GRANTED)
     }
-    val fragLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> hatZugriff = ok }
+    val prefs = remember { ctx.getSharedPreferences("zupf_berecht", Context.MODE_PRIVATE) }
+    var schonGefragt by remember { mutableStateOf(prefs.getBoolean("je_gefragt", false)) }
+    val fragLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        hatZugriff = ok; schonGefragt = true
+    }
+
+    // Beim Zurueckkommen (z. B. aus den System-Einstellungen) die Berechtigung neu pruefen,
+    // damit die Nutzerin nicht in einer Sackgasse haengen bleibt.
+    val lebenszyklus = LocalLifecycleOwner.current
+    DisposableEffect(lebenszyklus) {
+        val beobachter = LifecycleEventObserver { _, ereignis ->
+            if (ereignis == Lifecycle.Event.ON_RESUME) {
+                hatZugriff = ContextCompat.checkSelfPermission(ctx, berechtigung) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lebenszyklus.lifecycle.addObserver(beobachter)
+        onDispose { lebenszyklus.lifecycle.removeObserver(beobachter) }
+    }
 
     var alle by remember { mutableStateOf<List<FotoGalerie.Eintrag>>(emptyList()) }
+    var zaehlung by remember { mutableStateOf<Map<Zeitraum, Int>>(emptyMap()) }
     var geladen by remember { mutableStateOf(false) }
     val jetzt = remember { System.currentTimeMillis() }
     LaunchedEffect(hatZugriff) {
         if (hatZugriff) {
+            // Laden UND Zaehlen auf dem Hintergrund-Thread - nie auf dem UI-Thread,
+            // sonst ruckelt es bei sehr grossen Galerien beim Fertigladen.
             val liste = withContext(Dispatchers.IO) { FotoGalerie.ladeAlle(ctx.contentResolver) }
-            alle = liste; geladen = true
+            val gezaehlt = withContext(Dispatchers.IO) { FotoGalerie.zaehle(liste, jetzt) }
+            alle = liste; zaehlung = gezaehlt; geladen = true
         }
     }
-    val zaehlung = remember(alle) { FotoGalerie.zaehle(alle, jetzt) }
 
     var nachLoeschen by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     val loeschLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
@@ -97,6 +125,7 @@ private fun App() {
         nachLoeschen = null
     }
     fun papierkorb(uris: List<Uri>, fertig: (Boolean) -> Unit) {
+        if (nachLoeschen != null) return               // Reentrancy-Schutz: laeuft schon ein Dialog
         if (uris.isEmpty()) { fertig(false); return }
         try {
             val pi = MediaStore.createTrashRequest(ctx.contentResolver, uris, true)
@@ -109,7 +138,22 @@ private fun App() {
     var zeitraum by remember { mutableStateOf(Zeitraum.ALLE) }
 
     if (!hatZugriff) {
-        BerechtigungsBildschirm { fragLauncher.launch(berechtigung) }
+        val activity = ctx as? Activity
+        val dauerhaftAbgelehnt = schonGefragt && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, berechtigung)
+        BerechtigungsBildschirm(
+            dauerhaftAbgelehnt = dauerhaftAbgelehnt,
+            onFreigeben = {
+                prefs.edit().putBoolean("je_gefragt", true).apply()
+                fragLauncher.launch(berechtigung)
+            },
+            onEinstellungen = {
+                val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", ctx.packageName, null))
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i)
+            }
+        )
         return
     }
     if (!geladen) {
@@ -139,7 +183,11 @@ private fun App() {
 }
 
 @Composable
-private fun BerechtigungsBildschirm(onFreigeben: () -> Unit) {
+private fun BerechtigungsBildschirm(
+    dauerhaftAbgelehnt: Boolean,
+    onFreigeben: () -> Unit,
+    onEinstellungen: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().background(Tintenpetrol).padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -160,10 +208,23 @@ private fun BerechtigungsBildschirm(onFreigeben: () -> Unit) {
                 .clip(RoundedCornerShape(14.dp))
                 .background(Jade.copy(alpha = 0.16f))
                 .border(1.2.dp, Jade.copy(alpha = 0.9f), RoundedCornerShape(14.dp))
-                .clickable { onFreigeben() }
+                .clickable { if (dauerhaftAbgelehnt) onEinstellungen() else onFreigeben() }
                 .padding(horizontal = 28.dp, vertical = 14.dp)
         ) {
-            Text("Fotos freigeben", color = Jade, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (dauerhaftAbgelehnt) "Einstellungen öffnen" else "Fotos freigeben",
+                color = Jade, fontSize = 16.sp, fontWeight = FontWeight.Bold
+            )
+        }
+        if (dauerhaftAbgelehnt) {
+            Spacer()
+            Text(
+                "Du hast den Zugriff abgelehnt. Bitte erlaube dort „Fotos und Medien“ – " +
+                    "sobald du zurückkommst, geht es automatisch weiter.",
+                color = Nebelweiss.copy(alpha = 0.6f),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

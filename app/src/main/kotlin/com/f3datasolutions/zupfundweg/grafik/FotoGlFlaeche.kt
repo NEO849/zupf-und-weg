@@ -65,6 +65,11 @@ class FotoGlFlaeche(
     @Volatile private var aktuellerIndex = 0
 
     // --- Buchfuehrung ---
+    // WICHTIG: Der GL-Thread SCHREIBT (WischHoerer-Callbacks), der UI-Thread LIEST/LEERT
+    // (vorgemerkteUris/leereVormerkung). Alle Zugriffe laufen deshalb ueber buchSperre -
+    // sonst droht beim gleichzeitigen Wischen + "loeschen"-Tippen eine
+    // ConcurrentModificationException (Absturz genau im Loeschen-Moment).
+    private val buchSperre = Any()
     private val verlauf = ArrayDeque<Pair<Int, Boolean>>()   // (index, loeschen)
     private val vorgemerkt = LinkedHashSet<Int>()
     private var behalten = 0
@@ -73,16 +78,19 @@ class FotoGlFlaeche(
         setEGLContextClientVersion(3)
         val hoerer = object : WischHoerer {
             override fun aufEntscheidung(loeschen: Boolean, behaltenGesamt: Int) {
-                verlauf.addLast(aktuellerIndex to loeschen)
-                if (loeschen) vorgemerkt.add(aktuellerIndex) else behalten++
-                val l = loeschen
-                haupt.post { beiEntscheidung?.invoke(l) }
+                synchronized(buchSperre) {
+                    verlauf.addLast(aktuellerIndex to loeschen)
+                    if (loeschen) vorgemerkt.add(aktuellerIndex) else behalten++
+                }
+                haupt.post { beiEntscheidung?.invoke(loeschen) }
                 meldeStatus()
             }
             override fun aufVibration(ms: Long) { vibration.tick(ms) }
             override fun aufRueckgaengig() {
-                val letzte = verlauf.removeLastOrNull() ?: return
-                if (letzte.second) vorgemerkt.remove(letzte.first) else behalten--
+                synchronized(buchSperre) {
+                    val letzte = verlauf.removeLastOrNull() ?: return
+                    if (letzte.second) vorgemerkt.remove(letzte.first) else behalten--
+                }
                 meldeStatus()
             }
             override fun aufFotoWechsel(fotoNr: Int) {
@@ -99,7 +107,9 @@ class FotoGlFlaeche(
     }
 
     private fun meldeStatus() {
-        val b = behalten; val v = vorgemerkt.size; val i = aktuellerIndex
+        val b: Int; val v: Int
+        synchronized(buchSperre) { b = behalten; v = vorgemerkt.size }
+        val i = aktuellerIndex
         haupt.post { beiStatus?.invoke(b, v, i) }
     }
 
@@ -128,10 +138,14 @@ class FotoGlFlaeche(
     /** URIs der zum Loeschen vorgemerkten Fotos (fuer den System-Papierkorb). */
     fun vorgemerkteUris(): List<Uri> {
         val u = uris ?: return emptyList()
-        return vorgemerkt.mapNotNull { u.getOrNull(it) }
+        val kopie = synchronized(buchSperre) { vorgemerkt.toList() }  // Snapshot unter Lock
+        return kopie.mapNotNull { u.getOrNull(it) }
     }
 
-    fun leereVormerkung() { vorgemerkt.clear(); meldeStatus() }
+    fun leereVormerkung() {
+        synchronized(buchSperre) { vorgemerkt.clear() }
+        meldeStatus()
+    }
 
     fun freigeben() { dekoder.shutdownNow() }
 

@@ -24,17 +24,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +46,11 @@ private val NebelweissK = Color(0xFFE9E3D8)
  * Sie atmet (leichtes Auf/Ab), kaskadiert beim Erscheinen gestaffelt herein, ueber sie
  * wandert ein Schimmer-Band, auf Druck federt sie leicht ein, und sie neigt/parallaxt
  * mit dem Handy. Bewusst zurueckhaltend - edel, nicht kitschig.
+ *
+ * FLUESSIGKEIT: Alle dauerlaufenden Animationswerte (atem, schimmer, eintritt, neige) werden
+ * ausschliesslich INNERHALB der graphicsLayer-/drawBehind-Lambdas gelesen. Dadurch loest ihre
+ * Aenderung nur die Zeichen-/Layer-Phase aus, NICHT die teure Neuzusammensetzung der Karte.
+ * neige kommt als () -> Float (deferred read), damit die Karte skippbar bleibt.
  */
 @Composable
 fun GlasKarte(
@@ -55,7 +58,7 @@ fun GlasKarte(
     untertitel: String,
     akzent: Color,
     indexImStapel: Int,
-    neige: Float,
+    neige: () -> Float,
     onClick: () -> Unit
 ) {
     val interaktion = remember { MutableInteractionSource() }
@@ -77,30 +80,27 @@ fun GlasKarte(
         infiniteRepeatable(tween(2600 + indexImStapel * 170, easing = LinearEasing), RepeatMode.Reverse),
         label = "atem"
     )
-    val schimmer by takt.animateFloat(
+    val schimmer = takt.animateFloat(
         0f, 1f,
         infiniteRepeatable(tween(4200, delayMillis = indexImStapel * 520, easing = LinearEasing), RepeatMode.Restart),
         label = "schimmer"
     )
 
-    val e = eintritt.value
-    var breite by remember { mutableIntStateOf(1) }
     val bandPx = with(LocalDensity.current) { 130.dp.toPx() }
-    val off = -bandPx + schimmer * (breite + bandPx)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(86.dp)
             .graphicsLayer {
+                val e = eintritt.value
                 alpha = e
                 translationY = (1f - e) * 48f + atem * 4f
-                translationX = neige * 20f
+                translationX = neige() * 20f
                 scaleX = druck * (0.93f + 0.07f * e)
                 scaleY = druck * (0.93f + 0.07f * e)
-                rotationZ = neige * 0.9f
+                rotationZ = neige() * 0.9f
             }
-            .onSizeChanged { breite = it.width.coerceAtLeast(1) }
             .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.verticalGradient(
@@ -112,18 +112,21 @@ fun GlasKarte(
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        // wanderndes Schimmer-Band
+        // Wanderndes Schimmer-Band: Animationswert erst in der Zeichenphase gelesen (kein Recompose).
         Box(
             Modifier
                 .matchParentSize()
-                .background(
-                    Brush.linearGradient(
-                        0f to Color.Transparent,
-                        0.5f to Color.White.copy(alpha = 0.07f),
-                        1f to Color.Transparent,
-                        start = Offset(off, 0f), end = Offset(off + bandPx, 0f)
+                .drawBehind {
+                    val off = -bandPx + schimmer.value * (size.width + bandPx)
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            0f to Color.Transparent,
+                            0.5f to Color.White.copy(alpha = 0.07f),
+                            1f to Color.Transparent,
+                            start = Offset(off, 0f), end = Offset(off + bandPx, 0f)
+                        )
                     )
-                )
+                }
         )
         Column {
             Text(titel, color = NebelweissK, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)

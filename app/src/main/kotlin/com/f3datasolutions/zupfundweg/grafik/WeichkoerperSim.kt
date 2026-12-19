@@ -89,7 +89,13 @@ class WeichkoerperSim(val geo: GitterGeometrie) {
             }
         }
 
-        if (!px[0].isFinite() || !py[0].isFinite() || !pz[0].isFinite()) {
+        // NaN/Inf-Schutz: mehrere Knoten stichproben (nicht nur Ecke 0), damit eine
+        // lokal entstehende Explosion nicht erst ueber Umwege den Reset ausloest.
+        val pm = n / 2
+        if (!px[0].isFinite() || !py[0].isFinite() || !pz[0].isFinite() ||
+            !px[pm].isFinite() || !py[pm].isFinite() ||
+            !px[n - 1].isFinite() || !py[n - 1].isFinite()
+        ) {
             setzeRuhe(); greift = false; griffK = -1
         }
     }
@@ -110,8 +116,14 @@ class WeichkoerperSim(val geo: GitterGeometrie) {
             val tx = pos[ir * 3] - pos[il * 3]; val ty = pos[ir * 3 + 1] - pos[il * 3 + 1]; val tz = pos[ir * 3 + 2] - pos[il * 3 + 2]
             val bx = pos[ju * 3] - pos[jd * 3]; val by = pos[ju * 3 + 1] - pos[jd * 3 + 1]; val bz = pos[ju * 3 + 2] - pos[jd * 3 + 2]
             val nx = ty * bz - tz * by; val ny = tz * bx - tx * bz; val nz = tx * by - ty * bx
-            var l = sqrt(nx * nx + ny * ny + nz * nz); if (l == 0f) l = 1f
-            nrm[k * 3] = nx / l; nrm[k * 3 + 1] = ny / l; nrm[k * 3 + 2] = nz / l
+            val l = sqrt(nx * nx + ny * ny + nz * nz)
+            if (l < 1e-6f) {
+                // Entartetes Dreieck (kollabiert): gueltigen Ersatz-Normal setzen,
+                // sonst erzeugt normalize((0,0,0)) im Shader NaN -> schwarze Flecken.
+                nrm[k * 3] = 0f; nrm[k * 3 + 1] = 0f; nrm[k * 3 + 2] = 1f
+            } else {
+                nrm[k * 3] = nx / l; nrm[k * 3 + 1] = ny / l; nrm[k * 3 + 2] = nz / l
+            }
         }
     }
 }

@@ -22,7 +22,7 @@
         <activity
             android:name=".HauptAktivitaet"
             android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale|locale|layoutDirection|density|smallestScreenSize"
             android:theme="@style/Theme.ZupfUndWeg">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

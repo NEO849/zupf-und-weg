@@ -112,7 +112,10 @@ class FotoRenderer(
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        pendingBitmap?.let { ladeTextur(it); pendingBitmap = null }
+        // Nach (Neu-)Erzeugung des GL-Kontexts IMMER die aktuelle Textur laden -
+        // sonst zeigt die Membran nach App-Wechsel/Kontextverlust Schwarz.
+        ladeTextur(pendingBitmap ?: bitmapFuer(fotoNr))
+        pendingBitmap = null
 
         GLES30.glClearColor(0.043f, 0.129f, 0.153f, 1f)
         GLES30.glEnable(GLES30.GL_BLEND)

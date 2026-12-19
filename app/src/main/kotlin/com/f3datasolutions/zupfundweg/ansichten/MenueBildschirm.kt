@@ -126,19 +126,19 @@ fun MenueBildschirm(
             eintraege.forEachIndexed { i, z ->
                 val n = zaehlung[z] ?: 0
                 val akzent = if (i % 2 == 0) Jade else Kupfer
-                GlasKarte(z.anzeige, "$n Fotos", akzent, i, neige) { onWaehle(z) }
+                GlasKarte(z.anzeige, "$n Fotos", akzent, i, { neige }) { onWaehle(z) }
                 Spacer(Modifier.height(14.dp))
             }
 
             Spacer(Modifier.height(12.dp))
-            EffekteKnopf(neige, onEffekte)
+            EffekteKnopf({ neige }, onEffekte)
             Spacer(Modifier.height(44.dp))
         }
     }
 }
 
 @Composable
-private fun EffekteKnopf(neige: Float, onClick: () -> Unit) {
+private fun EffekteKnopf(neige: () -> Float, onClick: () -> Unit) {
     val ia = remember { MutableInteractionSource() }
     val gedrueckt by ia.collectIsPressedAsState()
     val s by animateFloatAsState(if (gedrueckt) 0.96f else 1f, spring(), label = "s")
@@ -146,7 +146,7 @@ private fun EffekteKnopf(neige: Float, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .graphicsLayer { scaleX = s; scaleY = s; translationX = neige * 12f }
+            .graphicsLayer { scaleX = s; scaleY = s; translationX = neige() * 12f }
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(Kupfer.copy(alpha = 0.20f), Kupfer.copy(alpha = 0.08f))))
             .border(1.dp, Kupfer.copy(alpha = 0.7f), RoundedCornerShape(16.dp))

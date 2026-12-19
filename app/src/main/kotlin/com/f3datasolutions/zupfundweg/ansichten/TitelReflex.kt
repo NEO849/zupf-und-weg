@@ -7,8 +7,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,7 +42,7 @@ private val Kupfer = Color(0xFFE0A65A)
 @Composable
 fun TitelReflex(modifier: Modifier = Modifier) {
     val quicksand = remember { FontFamily(Font(R.font.quicksand_semibold, FontWeight.SemiBold)) }
-    var breite by remember { mutableStateOf(1) }
+    var breite by remember { mutableIntStateOf(1) }
 
     val trans = rememberInfiniteTransition(label = "glanz")
     // 5,5 s Gesamtzyklus wie auf der Webseite (linear; die 1,4-s-Wanderung steckt im Mapping unten)
@@ -52,9 +53,14 @@ fun TitelReflex(modifier: Modifier = Modifier) {
     )
 
     val bandPx = with(LocalDensity.current) { 150.dp.toPx() }
-    // Wanderung nur in den ersten 55 % des Zyklus (danach Band links aus dem Bild = Ruhe)
-    val sweep = if (t < 0.55f) 1f - (t / 0.55f) else 0f
-    val offset = -bandPx + sweep * (breite + bandPx)
+    // Ueber abgeleiteten Zustand: waehrend der ~45% Ruhephase (sweep==0) bleibt der Wert
+    // KONSTANT -> keine Neuzusammensetzung; nur waehrend der 1,4-s-Wanderung wird neu gebaut.
+    val offset by remember(bandPx) {
+        derivedStateOf {
+            val sweep = if (t < 0.55f) 1f - (t / 0.55f) else 0f
+            -bandPx + sweep * (breite + bandPx)
+        }
+    }
 
     val brush = Brush.linearGradient(
         0.00f to Nebelweiss, 0.38f to Nebelweiss,
