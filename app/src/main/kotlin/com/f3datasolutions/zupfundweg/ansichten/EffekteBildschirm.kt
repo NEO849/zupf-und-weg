@@ -63,7 +63,7 @@ fun EffekteBildschirm(onZurueck: () -> Unit) {
         val beobachter = LifecycleEventObserver { _, e ->
             when (e) {
                 Lifecycle.Event.ON_RESUME -> vorschau.onResume()
-                Lifecycle.Event.ON_PAUSE -> vorschau.onPause()
+                Lifecycle.Event.ON_PAUSE -> { vorschau.onPause(); EffektEinstellungen.speichere(ctx) }
                 else -> {}
             }
         }

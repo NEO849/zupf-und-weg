@@ -15,8 +15,8 @@ enum class Zeitraum(val anzeige: String, val tageZurueck: Long) {
     fun grenzen(jetzt: Long): LongRange {
         val tag = 86_400_000L
         return when (this) {
-            ALLE -> 0L..jetzt
-            AELTER -> 0L..(jetzt - 365 * tag)
+            ALLE -> Long.MIN_VALUE..Long.MAX_VALUE   // wirklich ALLES (auch zukunfts-datierte/fehlerhafte EXIF)
+            AELTER -> Long.MIN_VALUE..(jetzt - 365 * tag)
             else -> (jetzt - tageZurueck * tag)..jetzt
         }
     }

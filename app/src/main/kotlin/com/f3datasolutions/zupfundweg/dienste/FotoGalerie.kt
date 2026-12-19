@@ -3,9 +3,11 @@ package com.f3datasolutions.zupfundweg.dienste
 import android.content.ContentUris
 import android.content.ContentResolver
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Size
 
 /**
  * Liest die Foto-Galerie ueber MediaStore (nur Lesen) und dekodiert einzelne Bilder
@@ -16,20 +18,31 @@ object FotoGalerie {
 
     data class Eintrag(val id: Long, val uri: Uri, val zeitMillis: Long)
 
-    /** Alle Bilder, neueste zuerst. */
+    /** Alle Bilder, neueste AUFNAHME zuerst. */
     fun ladeAlle(resolver: ContentResolver): List<Eintrag> {
         val liste = ArrayList<Eintrag>()
-        val spalten = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED)
+        // DATE_TAKEN = wann das Foto AUFGENOMMEN wurde (Millisekunden, kann 0/null sein),
+        // DATE_ADDED = wann die Datei aufs GERAET kam (Sekunden). Fuer "Dieses Jahr" zaehlt
+        // die Aufnahmezeit - sonst gelten nach einem Handy-Wechsel/Umzug ALLE Fotos als neu.
+        val spalten = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DATE_TAKEN,
+            MediaStore.Images.Media.DATE_ADDED
+        )
         val basis = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        resolver.query(basis, spalten, null, null, "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { c ->
+        resolver.query(basis, spalten, null, null, null)?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-            val iZeit = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+            val iTaken = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+            val iAdded = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
-                val zeitSek = c.getLong(iZeit)             // DATE_ADDED ist in Sekunden
-                liste.add(Eintrag(id, ContentUris.withAppendedId(basis, id), zeitSek * 1000L))
+                val taken = c.getLong(iTaken)                       // 0 wenn kein EXIF-Datum
+                val zeit = if (taken > 0L) taken else c.getLong(iAdded) * 1000L
+                liste.add(Eintrag(id, ContentUris.withAppendedId(basis, id), zeit))
             }
         }
+        // Neueste Aufnahme zuerst; bei gleichem Zeitstempel nach ID -> stabile, deterministische Reihenfolge.
+        liste.sortWith(compareByDescending<Eintrag> { it.zeitMillis }.thenByDescending { it.id })
         return liste
     }
 
@@ -41,19 +54,31 @@ object FotoGalerie {
         alle.filter { zeitraum.passt(it.zeitMillis, jetzt) }
 
     /** Dekodiert ein Bild heruntergerechnet auf ~zielBreite px. Null bei Fehler. */
-    fun dekodiere(resolver: ContentResolver, uri: Uri, zielBreite: Int): Bitmap? = try {
-        val quelle = ImageDecoder.createSource(resolver, uri)
-        ImageDecoder.decodeBitmap(quelle) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE  // GLUtils braucht lesbare Pixel
-            decoder.isMutableRequired = false
-            val breite = info.size.width
-            decoder.setTargetSampleSize(probe(breite, zielBreite))
-        }
-    } catch (_: Exception) { null }
-
-    private fun probe(breite: Int, ziel: Int): Int {
-        var s = 1
-        while (breite / (s * 2) >= ziel) s *= 2
-        return s
+    fun dekodiere(resolver: ContentResolver, uri: Uri, zielBreite: Int): Bitmap? {
+        val roh = try {
+            val quelle = ImageDecoder.createSource(resolver, uri)
+            ImageDecoder.decodeBitmap(quelle) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE   // GLUtils braucht lesbare Pixel
+                decoder.isMutableRequired = false
+                // sRGB erzwingen -> 8-Bit ARGB statt RGBA_F16 bei HDR/P3-Fotos (Samsung).
+                // GLUtils.texImage2D kennt F16 NICHT und laedt es als SCHWARZ hoch (Mali-G72).
+                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                // Direkt auf Anzeigegroesse herunterskalieren (laengste Seite = zielBreite).
+                // Spart ~4x Speicher gegenueber Vollaufloesung -> kein OOM nach wenigen Bildern.
+                val w = info.size.width; val h = info.size.height
+                val groesste = maxOf(w, h)
+                if (groesste > zielBreite) {
+                    val f = zielBreite.toFloat() / groesste
+                    decoder.setTargetSize(maxOf(1, (w * f).toInt()), maxOf(1, (h * f).toInt()))
+                }
+            }
+        } catch (_: Throwable) {
+            // Fallback: System-Thumbnail - sehr robust fuer Galerie-Bilder, liefert ARGB_8888.
+            try { resolver.loadThumbnail(uri, Size(zielBreite, zielBreite * 4 / 3), null) }
+            catch (_: Throwable) { null }
+        } ?: return null
+        // Fuer GL garantiert ein uploadbares 8-Bit-ARGB-Bitmap (nie F16/HARDWARE).
+        return if (!roh.isRecycled && roh.config == Bitmap.Config.ARGB_8888) roh
+               else try { roh.copy(Bitmap.Config.ARGB_8888, false) ?: roh } catch (_: Throwable) { roh }
     }
 }
